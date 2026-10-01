@@ -31,6 +31,7 @@ import com.arata.kitsunelabs.launcher.R
 import com.arata.kitsunelabs.launcher.game.download.game.GameDownloadInfo
 import com.arata.kitsunelabs.launcher.game.download.game.GameInstaller
 import com.arata.kitsunelabs.launcher.game.download.game.optifine.CantFetchingOptiFineUrlException
+import com.arata.kitsunelabs.launcher.game.download.game.optifine.OptiFineForge17IncompatibleException
 import com.arata.kitsunelabs.launcher.game.download.jvm_server.JvmCrashException
 import com.arata.kitsunelabs.launcher.game.download.jvm_server.isProcessStartRefused
 import com.arata.kitsunelabs.launcher.game.version.download.DownloadFailedException
@@ -45,6 +46,7 @@ import com.arata.kitsunelabs.launcher.ui.screens.NestedNavKey
 import com.arata.kitsunelabs.launcher.ui.screens.NormalNavKey
 import com.arata.kitsunelabs.launcher.ui.screens.TitledNavKey
 import com.arata.kitsunelabs.launcher.ui.screens.content.download.game.DownloadGameWithAddonScreen
+import com.arata.kitsunelabs.launcher.ui.screens.content.download.game.SelectGameVersionHost
 import com.arata.kitsunelabs.launcher.ui.screens.content.download.game.SelectGameVersionScreen
 import com.arata.kitsunelabs.launcher.ui.screens.content.elements.TitleTaskFlowDialog
 import com.arata.kitsunelabs.launcher.ui.screens.navigateTo
@@ -210,9 +212,11 @@ fun DownloadGameScreen(
             entryProvider = entryProvider {
                 entry<NormalNavKey.DownloadGame.SelectGameVersion> {
                     SelectGameVersionScreen(
-                        mainScreenKey = mainScreenKey,
-                        downloadScreenKey = downloadScreenKey,
-                        downloadGameScreenKey = downloadGameScreenKey,
+                        host = SelectGameVersionHost.Download(
+                            mainScreenKey = mainScreenKey,
+                            downloadScreenKey = downloadScreenKey,
+                            downloadGameScreenKey = downloadGameScreenKey
+                        ),
                         eventViewModel = eventViewModel,
                     ) { versionString ->
                         backStack.navigateTo(
@@ -329,6 +333,7 @@ private fun GameInstallOperation(
                 is ConnectException -> stringResource(R.string.error_connection_failed)
                 is SerializationException, is JsonSyntaxException -> stringResource(R.string.error_parse_failed)
                 is CantFetchingOptiFineUrlException -> stringResource(R.string.download_install_error_cant_fetch_optifine_download_url)
+                is OptiFineForge17IncompatibleException -> stringResource(R.string.download_install_error_optifine_forge17_incompatible, th.buildof)
                 is JvmCrashException -> stringResource(R.string.download_install_error_jvm_crash, th.code)
                 is DownloadFailedException -> stringResource(R.string.download_install_error_download_failed)
                 else -> when {

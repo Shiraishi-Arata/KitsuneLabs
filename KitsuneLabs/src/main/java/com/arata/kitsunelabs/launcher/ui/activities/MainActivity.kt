@@ -82,6 +82,8 @@ import com.arata.kitsunelabs.launcher.viewmodel.LauncherUpgradeOperation
 import com.arata.kitsunelabs.launcher.viewmodel.LauncherUpgradeViewModel
 import com.arata.kitsunelabs.launcher.viewmodel.LogShareViewModel
 import com.arata.kitsunelabs.launcher.viewmodel.LogsUploadViewModel
+import com.arata.kitsunelabs.launcher.viewmodel.ModifyVersionOperation
+import com.arata.kitsunelabs.launcher.viewmodel.ModifyVersionViewModel
 import com.arata.kitsunelabs.launcher.viewmodel.ModpackConfirmUseMobileDataOperation
 import com.arata.kitsunelabs.launcher.viewmodel.ModpackImportOperation
 import com.arata.kitsunelabs.launcher.viewmodel.ModpackImportViewModel
@@ -135,6 +137,11 @@ class MainActivity : BaseAppCompatActivity() {
      * 整合包导入 ViewModel
      */
     val modpackImportViewModel: ModpackImportViewModel by viewModels()
+
+    /**
+     * 版本修改 ViewModel
+     */
+    private val modifyVersionViewModel: ModifyVersionViewModel by viewModels()
 
     /**
      * 启动器更新状态 ViewModel
@@ -301,6 +308,7 @@ class MainActivity : BaseAppCompatActivity() {
                         screenBackStackModel = screenBackStackModel,
                         eventViewModel = eventViewModel,
                         modpackImportViewModel = modpackImportViewModel,
+                        modifyVersionViewModel = modifyVersionViewModel,
                         submitError = {
                             errorViewModel.showError(it)
                         }
@@ -460,6 +468,21 @@ class MainActivity : BaseAppCompatActivity() {
                         AllSettings.lastIgnoredVersion.save(ver)
                     },
                     onLinkClick = { eventViewModel.sendEvent(EventViewModel.Event.OpenLink(it)) }
+                )
+
+                //版本修改操作流程
+                ModifyVersionOperation(
+                    operation = modifyVersionViewModel.installOperation,
+                    changeOperation = { modifyVersionViewModel.installOperation = it },
+                    installer = modifyVersionViewModel.installer,
+                    onModify = { payload ->
+                        modifyVersionViewModel.modify(this@MainActivity, payload)
+                        //任务开始执行，立刻返回主界面，不停留在可能失效的版本设置屏幕
+                        screenBackStackModel.mainScreen.clearWith(NormalNavKey.LauncherMain)
+                    },
+                    onCancel = {
+                        modifyVersionViewModel.cancel()
+                    }
                 )
 
                 val vcOperation by vulkanCheckerViewModel.vcOperation.collectAsStateWithLifecycle()

@@ -121,10 +121,7 @@ fun AboutInfoScreen(
                         LinkIconItem(
                             icon = painterResource(R.drawable.img_avatar_movtery),
                             title = stringResource(R.string.about_launcher_author_movtery_title),
-                            text = stringResource(
-                                R.string.about_launcher_author_movtery_text,
-                                BuildKeys.LAUNCHER_NAME
-                            ),
+                            text = stringResource(R.string.about_launcher_author_movtery_text),
                             openLink = { openLink(URL_ORIGINAL_PROJECT) }
                         )
                     }

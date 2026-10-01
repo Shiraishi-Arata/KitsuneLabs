@@ -10,7 +10,7 @@ import com.arata.kitsunelabs.launcher.game.addons.modloader.optifine.OptiFineVer
  */
 fun OptiFineVersion.toLaunchForInfo(): LaunchFor.Info {
     return LaunchFor.Info(
-        version = this.realVersion,
+        version = this.version, // 存储规范版本串，便于修改版本时匹配
         name = ModLoader.OPTIFINE.displayName
     )
 }

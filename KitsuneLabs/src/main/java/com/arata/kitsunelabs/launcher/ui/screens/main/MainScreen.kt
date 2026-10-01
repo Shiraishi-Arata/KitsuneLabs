@@ -66,7 +66,6 @@ import com.arata.kitsunelabs.launcher.ui.androidText
 import com.arata.kitsunelabs.launcher.ui.components.BackgroundCard
 import com.arata.kitsunelabs.launcher.ui.components.CardTitleLayout
 import com.arata.kitsunelabs.launcher.ui.components.TextRailItem
-import com.arata.kitsunelabs.launcher.ui.guide.sendStartGuide
 import com.arata.kitsunelabs.launcher.ui.guide.sendStartGuideOnce
 import com.arata.kitsunelabs.launcher.ui.screens.BackStackNavKey
 import com.arata.kitsunelabs.launcher.ui.screens.NestedNavKey
@@ -100,6 +99,7 @@ import com.arata.kitsunelabs.launcher.utils.file.formatFileSize
 import com.arata.kitsunelabs.launcher.viewmodel.ErrorViewModel
 import com.arata.kitsunelabs.launcher.viewmodel.EventViewModel
 import com.arata.kitsunelabs.launcher.viewmodel.LocalBackgroundViewModel
+import com.arata.kitsunelabs.launcher.viewmodel.ModifyVersionViewModel
 import com.arata.kitsunelabs.launcher.viewmodel.ModpackImportViewModel
 import com.arata.kitsunelabs.launcher.viewmodel.ScreenBackStackViewModel
 import com.arata.kitsunelabs.launcher.viewmodel.sendKeepScreen
@@ -109,6 +109,7 @@ fun MainScreen(
     screenBackStackModel: ScreenBackStackViewModel,
     eventViewModel: EventViewModel,
     modpackImportViewModel: ModpackImportViewModel,
+    modifyVersionViewModel: ModifyVersionViewModel,
     submitError: (ErrorViewModel.ThrowableMessage) -> Unit
 ) {
     val tasks by TaskSystem.tasksFlow.collectAsStateWithLifecycle()
@@ -204,6 +205,7 @@ fun MainScreen(
                     toMainScreen = toMainScreen,
                     eventViewModel = eventViewModel,
                     modpackImportViewModel = modpackImportViewModel,
+                    modifyVersionViewModel = modifyVersionViewModel,
                     submitError = submitError
                 )
 
@@ -467,6 +469,7 @@ private fun NavigationUI(
     toMainScreen: () -> Unit,
     eventViewModel: EventViewModel,
     modpackImportViewModel: ModpackImportViewModel,
+    modifyVersionViewModel: ModifyVersionViewModel,
     submitError: (ErrorViewModel.ThrowableMessage) -> Unit
 ) {
     val backStack = screenBackStackModel.mainScreen.backStack
@@ -575,6 +578,7 @@ private fun NavigationUI(
                 entry<NestedNavKey.VersionSettings> { key ->
                     VersionSettingsScreen(
                         key = key,
+                        modifyViewModel = modifyVersionViewModel,
                         backScreenViewModel = screenBackStackModel,
                         backToMainScreen = toMainScreen,
                         onExportModpack = {
