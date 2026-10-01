@@ -1,0 +1,50 @@
+package com.arata.kitsunelabs.launcher.game.download.modpack.platform
+
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.res.painterResource
+import com.arata.kitsunelabs.launcher.R
+import com.arata.kitsunelabs.launcher.game.download.assets.platform.Platform
+
+/**
+ * 启动器支持的整合包格式
+ * @param identifier 内部使用的标识名称
+ */
+enum class PackPlatform(val identifier: String) {
+    CurseForge(Platform.CURSEFORGE.displayName) {
+        @Composable
+        override fun getIcon(): Painter {
+            return painterResource(R.drawable.img_platform_curseforge)
+        }
+    },
+    Modrinth(Platform.MODRINTH.displayName) {
+        @Composable
+        override fun getIcon(): Painter {
+            return painterResource(R.drawable.img_platform_modrinth)
+        }
+    },
+    MultiMC("MultiMC") {
+        @Composable
+        override fun getIcon(): Painter {
+            return painterResource(R.drawable.img_platform_multimc)
+        }
+    },
+    MCBBS("MCBBS") {
+        @Composable
+        override fun getIcon(): Painter {
+            return painterResource(R.drawable.img_chest)
+        }
+    };
+
+    /**
+     * 获取 UI 层使用的格式名称
+     */
+    @Composable
+    open fun getText(): String = this.identifier
+
+    /**
+     * 获取 UI 层使用的格式图标
+     */
+    @Composable
+    abstract fun getIcon(): Painter
+}

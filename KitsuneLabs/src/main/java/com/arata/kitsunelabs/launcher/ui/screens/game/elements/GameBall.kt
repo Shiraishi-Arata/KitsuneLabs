@@ -1,0 +1,161 @@
+package com.arata.kitsunelabs.launcher.ui.screens.game.elements
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.AnimatedVisibilityScope
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.expandIn
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkOut
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentSize
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.unit.dp
+import com.arata.kitsunelabs.launcher.R
+import com.arata.kitsunelabs.launcher.ui.components.FloatingBall
+import com.arata.kitsunelabs.launcher.ui.screens.content.elements.MemoryPreview
+
+@Composable
+fun DraggableGameBall(
+    position: Offset,
+    onPositionChanged: (Offset) -> Unit,
+    onSavePos: () -> Unit,
+    gameFps: Int?,
+    showMemory: Boolean,
+    opened: Boolean,
+    alpha: Float = 1f,
+    onClick: () -> Unit = {}
+) {
+    FloatingBall(
+        modifier = Modifier.focusProperties {
+            canFocus = false
+        },
+        position = position,
+        onPositionChanged = onPositionChanged,
+        onSavePos = onSavePos,
+        onClick = onClick,
+        alpha = alpha
+    ) {
+        GameBallContent(
+            gameFps = gameFps,
+            showMemory = showMemory,
+            opened = opened,
+        )
+    }
+}
+
+@Composable
+private fun GameBallContent(
+    gameFps: Int?,
+    showMemory: Boolean,
+    opened: Boolean,
+) {
+    val showFps = remember(gameFps) {
+        gameFps != null
+    }
+
+    Row(
+        modifier = Modifier.padding(all = 2.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            modifier = Modifier.size(28.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Crossfade(opened) { state ->
+                Icon(
+                    modifier = Modifier.size(24.dp),
+                    painter = painterResource(
+                        if (state) {
+                            R.drawable.ic_menu_open
+                        } else {
+                            R.drawable.ic_menu
+                        }
+                    ),
+                    contentDescription = null
+                )
+            }
+        }
+
+        AnimatedVisibility(
+            visible = showFps || showMemory
+        ) {
+            Spacer(Modifier.width(4.dp))
+        }
+
+        //实际内容
+        Column(
+            modifier = Modifier
+                .wrapContentSize()
+                .animateContentSize()
+        ) {
+            CustomAnimatedVisibility(
+                visible = showFps || showMemory
+            ) {
+                Spacer(Modifier.height(4.dp))
+            }
+            //帧率显示
+            CustomAnimatedVisibility(
+                visible = showFps
+            ) {
+                Text(
+                    modifier = Modifier.padding(end = 4.dp),
+                    text = "FPS: ${gameFps ?: 0}",
+                    style = MaterialTheme.typography.labelMedium
+                )
+            }
+            //内存显示
+            CustomAnimatedVisibility(
+                visible = showMemory
+            ) {
+                MemoryPreview(
+                    modifier = Modifier
+                        .width(168.dp)
+                        .padding(end = 4.dp),
+                    mainColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.6f),
+                    backgroundColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
+                    textStyle = MaterialTheme.typography.labelSmall,
+                    usedText = { usedMemory, totalMemory ->
+                        "${usedMemory.toInt()}MB/${totalMemory.toInt()}MB"
+                    }
+                )
+            }
+            CustomAnimatedVisibility(
+                visible = showFps || showMemory
+            ) {
+                Spacer(Modifier.height(4.dp))
+            }
+        }
+    }
+}
+
+@Composable
+private fun ColumnScope.CustomAnimatedVisibility(
+    visible: Boolean,
+    content: @Composable (AnimatedVisibilityScope.() -> Unit)
+) {
+    AnimatedVisibility(
+        visible = visible,
+        enter = expandIn(expandFrom = Alignment.CenterStart) + fadeIn(),
+        exit = shrinkOut(shrinkTowards = Alignment.CenterStart) + fadeOut(),
+        content = content
+    )
+}

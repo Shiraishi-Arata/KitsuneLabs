@@ -1,0 +1,116 @@
+package com.arata.kitsunelabs.launcher.filemanager.viewmodel.controllers
+
+import com.arata.kitsunelabs.launcher.R
+import com.arata.kitsunelabs.launcher.filemanager.config.FmConfig
+import com.arata.kitsunelabs.launcher.filemanager.logic.FileManagerLogic
+import com.arata.kitsunelabs.launcher.filemanager.logic.SearchResult
+import com.arata.kitsunelabs.launcher.filemanager.logic.task.RunResult
+import com.arata.kitsunelabs.launcher.filemanager.logic.task.TaskKind
+import com.arata.kitsunelabs.launcher.filemanager.logic.task.TaskManager
+import com.arata.kitsunelabs.launcher.filemanager.viewmodel.DialogIntent
+import com.arata.kitsunelabs.launcher.filemanager.viewmodel.FmSnackbar
+import com.arata.kitsunelabs.launcher.filemanager.viewmodel.FmStateStore
+import com.arata.kitsunelabs.launcher.filemanager.viewmodel.SearchHitView
+import com.arata.kitsunelabs.launcher.filemanager.viewmodel.SearchUiState
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+
+/** 搜索控制器 */
+class SearchController(
+    private val logic: FileManagerLogic,
+    private val taskManager: TaskManager,
+    private val store: FmStateStore,
+    private val coroutineScope: CoroutineScope
+) {
+    /**
+     * 打开搜索入口
+     * 本次会话已有结果时直接显示结果列表，否则显示搜索设置
+     */
+    fun showSearchDialog() {
+        store.dismissDialog()
+        val hasResult = store.searchUiValue().lastKeyword.isNotBlank()
+        store.updateState {
+            it.copy(dialogIntent = if (hasResult) DialogIntent.SearchResult else DialogIntent.Search)
+        }
+    }
+
+    /**
+     * 提交搜索
+     * 非空校验后进入搜索任务，完成后展示结果列表
+     */
+    fun submitSearch(keyword: String, caseSensitive: Boolean) {
+        if (keyword.isBlank()) return
+        val startDir = store.history.currentPath
+        store.setSearchUi(
+            SearchUiState(
+                running = true,
+                currentDir = startDir,
+                hits = emptyList(),
+                lastKeyword = keyword
+            )
+        )
+        store.updateState {
+            it.copy(dialogIntent = DialogIntent.SearchTask)
+        }
+
+        coroutineScope.launch(Dispatchers.IO) {
+            val result = taskManager.run(TaskKind.SEARCH) {
+                logic.search(startDir, keyword, caseSensitive) { dir ->
+                    report(currentName = dir.toString())
+                    store.updateSearchUi { it.copy(currentDir = dir) }
+                }
+            }
+            when (result) {
+                is RunResult.Ok -> {
+                    when (val search = result.value) {
+                        is SearchResult.Ok -> {
+                            // 隐藏过滤由数据控制层完成
+                            val showHidden = FmConfig.showHidden()
+                            val hits = search.hits
+                                .filterNot { !showHidden && it.hidden }
+                                .map { SearchHitView(it.path, it.name, it.isDirectory, it.size) }
+
+                            store.setSearchUi(SearchUiState(running = false, currentDir = null, hits = hits, lastKeyword = keyword))
+                            store.updateState { it.copy(dialogIntent = DialogIntent.SearchResult) }
+                        }
+                        is SearchResult.Failed -> {
+                            store.setSearchUi(SearchUiState(running = false, currentDir = null, lastKeyword = keyword))
+                            store.emitSnackbar(FmSnackbar(store.stringResolver(R.string.fm_error_search_failed)))
+                            store.updateState { it.copy(dialogIntent = DialogIntent.SearchResult) }
+                        }
+                    }
+                }
+                is RunResult.Failed -> {
+                    store.setSearchUi(SearchUiState(running = false, currentDir = null, lastKeyword = keyword))
+                    store.emitSnackbar(FmSnackbar(store.stringResolver(R.string.fm_error_search_failed)))
+                    store.updateState { it.copy(dialogIntent = DialogIntent.SearchResult) }
+                }
+                RunResult.Cancelled -> {
+                    store.updateSearchUi { it.copy(running = false, currentDir = null) }
+                    store.updateState { it.copy(dialogIntent = DialogIntent.SearchResult) }
+                }
+                is RunResult.Rejected -> {
+                    store.setSearchUi(SearchUiState(running = false, currentDir = null, lastKeyword = keyword))
+                    store.emitSnackbar(FmSnackbar(store.stringResolver(R.string.fm_task_busy)))
+                    store.updateState { it.copy(dialogIntent = DialogIntent.SearchResult) }
+                }
+            }
+        }
+    }
+
+    /** 清除搜索结果，返回搜索设置对话框 */
+    fun clearSearch() {
+        store.setSearchUi(SearchUiState())
+        store.updateState {
+            it.copy(dialogIntent = DialogIntent.Search)
+        }
+    }
+
+    /** 从搜索结果列表返回搜索设置对话框（发起新搜索） */
+    fun backToSearchSetup() {
+        store.updateState {
+            it.copy(dialogIntent = DialogIntent.Search)
+        }
+    }
+}

@@ -1,0 +1,33 @@
+package com.arata.kitsunelabs.launcher.notification
+
+import android.app.NotificationManager.IMPORTANCE_LOW
+import android.content.Context
+import com.arata.kitsunelabs.launcher.R
+
+enum class NotificationChannelData(
+    val channelId: String,
+    val channelName: (Context) -> String,
+    val channelDescription: ((Context) -> String)?,
+    val level: Int,
+    val showBadge: Boolean = true
+) {
+    /**
+     * Jvm 任务服务
+     */
+    JVM_SERVICE_CHANNEL("jvm.service", { it.getString(R.string.notification_data_jvm_service_name) }, null, IMPORTANCE_LOW),
+
+    /**
+     * JVM 保活服务
+     */
+    GAME_SERVICE_CHANNEL("game.service", { it.getString(R.string.notification_jvm_running_name) }, null, IMPORTANCE_LOW),
+
+    /**
+     * 任务保活服务
+     */
+    TASK_SERVICE_CHANNEL("task.service", { it.getString(R.string.notification_task_service_name) }, null, IMPORTANCE_LOW),
+
+    /**
+     * 陶瓦联机 VPN 状态显示服务
+     */
+    TERRACOTTA_VPN_CHANNEL("terracotta_vpn_channel", { "Terracotta VPN" }, { it.getString(R.string.terracotta_terracotta) }, IMPORTANCE_LOW, false)
+}

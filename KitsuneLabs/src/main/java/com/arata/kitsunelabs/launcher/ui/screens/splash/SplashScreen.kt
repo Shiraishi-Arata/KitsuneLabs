@@ -1,0 +1,111 @@
+package com.arata.kitsunelabs.launcher.ui.screens.splash
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
+import androidx.navigation3.runtime.entryProvider
+import androidx.navigation3.ui.NavDisplay
+import com.arata.kitsunelabs.launcher.BuildKeys
+import com.arata.kitsunelabs.launcher.components.InstallableItem
+import com.arata.kitsunelabs.launcher.ui.screens.NormalNavKey
+import com.arata.kitsunelabs.launcher.ui.screens.rememberTransitionSpec
+import com.arata.kitsunelabs.launcher.ui.theme.onBackgroundColor
+import com.arata.kitsunelabs.launcher.viewmodel.SplashBackStackViewModel
+
+/**
+ * @param startAllTask 开启全部的解压任务
+ * @param unpackItems 解压任务列表
+ */
+@Composable
+fun SplashScreen(
+    startAllTask: () -> Unit,
+    unpackItems: List<InstallableItem>,
+    screenViewModel: SplashBackStackViewModel
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+    ) {
+        TopBar(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(40.dp),
+            contentColor = onBackgroundColor()
+        )
+
+        NavigationUI(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth(),
+            startAllTask = startAllTask,
+            unpackItems = unpackItems,
+            screenViewModel = screenViewModel
+        )
+    }
+}
+
+@Composable
+private fun TopBar(
+    modifier: Modifier = Modifier,
+    contentColor: Color,
+) {
+    CompositionLocalProvider(
+        LocalContentColor provides contentColor
+    ) {
+        Row(
+            modifier = modifier,
+            horizontalArrangement = Arrangement.Center
+        ) {
+            Text(
+                modifier = Modifier.align(Alignment.CenterVertically),
+                text = BuildKeys.LAUNCHER_NAME
+            )
+        }
+    }
+}
+
+@Composable
+private fun NavigationUI(
+    modifier: Modifier = Modifier,
+    startAllTask: () -> Unit,
+    unpackItems: List<InstallableItem>,
+    screenViewModel: SplashBackStackViewModel
+) {
+    val backStack = screenViewModel.splashScreen.backStack
+
+    val currentKey = backStack.lastOrNull()
+    LaunchedEffect(currentKey) {
+        screenViewModel.splashScreen.currentKey = currentKey
+    }
+
+    if (backStack.isNotEmpty()) {
+        NavDisplay(
+            backStack = backStack,
+            modifier = modifier,
+            transitionSpec = rememberTransitionSpec(),
+            popTransitionSpec = rememberTransitionSpec(),
+            entryProvider = entryProvider {
+                entry<NormalNavKey.UnpackDeps> {
+                    UnpackScreen(unpackItems, screenViewModel) {
+                        startAllTask()
+                    }
+                }
+            }
+        )
+    } else {
+        Box(modifier)
+    }
+}

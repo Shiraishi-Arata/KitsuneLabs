@@ -1,0 +1,91 @@
+package com.arata.kitsunelabs.launcher.components.jre
+
+import android.content.Context
+import android.content.res.AssetManager
+import com.arata.kitsunelabs.launcher.ZLApplication
+import com.arata.kitsunelabs.launcher.components.AbstractUnpackTask
+import com.arata.kitsunelabs.launcher.components.InstallableItem
+import com.arata.kitsunelabs.launcher.game.multirt.RuntimesManager
+import com.arata.kitsunelabs.launcher.utils.device.Architecture
+import com.arata.kitsunelabs.launcher.utils.file.readString
+import com.arata.kitsunelabs.launcher.utils.logging.Logger
+
+private const val TAG = "UnpackJreTask"
+
+class UnpackJreTask(
+    private val context: Context,
+    private val jre: Jre
+) : AbstractUnpackTask() {
+    private lateinit var assetManager: AssetManager
+    private lateinit var launcherRuntimeVersion: String
+    private var isCheckFailed: Boolean = false
+
+    init {
+        runCatching {
+            assetManager = context.assets
+            if (!isJreArchSupported()) {
+                //当前设备架构不支持使用这个环境
+                isCheckFailed = true
+                return@runCatching
+            }
+            launcherRuntimeVersion = assetManager.open(jre.jrePath + "/version").readString()
+        }.onFailure { e ->
+            Logger.warning(TAG, "Failed to init jre version. assetsPath=${jre.jrePath}/version", e)
+            isCheckFailed = true
+        }
+    }
+
+    fun isCheckFailed() = isCheckFailed
+
+    override fun checkState(): InstallableItem.State {
+        if (isCheckFailed) return InstallableItem.State.NOT_EXISTS
+
+        return runCatching {
+            val installedRuntimeVersion = RuntimesManager.loadInternalRuntimeVersion(jre.jreName)
+            when {
+                //未安装该环境
+                installedRuntimeVersion == null -> InstallableItem.State.NOT_STARTED
+                launcherRuntimeVersion != installedRuntimeVersion -> InstallableItem.State.PENDING
+                else -> InstallableItem.State.FINISHED
+            }
+        }.onFailure { e ->
+            Logger.error("CheckJre", "An exception occurred while detecting the Java Runtime.", e)
+        }.getOrElse {
+            //检查失败，要求重新进行安装
+            InstallableItem.State.NOT_STARTED
+        }
+    }
+
+    private fun isJreArchSupported(): Boolean {
+        return runCatching {
+            val allPacks = assetManager.list(jre.jrePath) ?: return@runCatching false
+            //检查是否包含符合当前设备架构的环境
+            val runtime = getRuntimeByArch()
+            allPacks.contains(runtime).also {
+                Logger.info(TAG, "Device requires environment: ${jre.jrePath}/$runtime, contains = $it")
+            }
+        }.getOrElse { e ->
+            Logger.warning(TAG, "Failed to list assets directory", e)
+            false
+        }
+    }
+
+    private fun getRuntimeByArch() = "bin-" + Architecture.archAsString(ZLApplication.DEVICE_ARCHITECTURE) + ".tar.xz"
+
+    override suspend fun run() {
+        runCatching {
+            RuntimesManager.installRuntimeBinPack(
+                universalFileInputStream = assetManager.open(jre.jrePath + "/universal.tar.xz"),
+                platformBinsInputStream = assetManager.open(jre.jrePath + "/" + getRuntimeByArch()),
+                name = jre.jreName,
+                binPackVersion = launcherRuntimeVersion,
+                updateProgress = { textRes, textArgs ->
+                    updateMessage(context.getString(textRes, *textArgs))
+                }
+            )
+            RuntimesManager.postPrepare(jre.jreName)
+        }.onFailure {
+            Logger.error("UnpackJre", "Internal JRE unpack failed", it)
+        }.getOrThrow()
+    }
+}

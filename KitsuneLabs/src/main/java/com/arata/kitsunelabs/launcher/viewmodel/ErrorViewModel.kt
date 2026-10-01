@@ -1,0 +1,47 @@
+package com.arata.kitsunelabs.launcher.viewmodel
+
+import android.content.Context
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.arata.kitsunelabs.launcher.R
+import com.arata.kitsunelabs.launcher.ui.AndroidStringText
+import com.arata.kitsunelabs.launcher.ui.theme.showThemed
+import com.arata.kitsunelabs.launcher.ui.toAndroidString
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+class ErrorViewModel : ViewModel() {
+    private val _errorEvents = MutableSharedFlow<ThrowableMessage>()
+    val errorEvents: SharedFlow<ThrowableMessage> = _errorEvents
+
+    fun showError(message: ThrowableMessage) {
+        viewModelScope.launch {
+            _errorEvents.emit(message)
+        }
+    }
+
+    /**
+     * 通用的错误信息展示对话框
+     */
+    suspend fun showErrorDialog(
+        context: Context,
+        tm: ThrowableMessage
+    ) {
+        withContext(Dispatchers.Main) {
+            //展示一个一次性的错误信息对话框
+            MaterialAlertDialogBuilder(context)
+                .setTitle(tm.title.toAndroidString(context))
+                .setMessage(tm.message.toAndroidString(context))
+                .setPositiveButton(R.string.generic_confirm) { dialog, _ ->
+                    dialog.dismiss()
+                }.setCancelable(false)
+                .showThemed()
+        }
+    }
+
+    data class ThrowableMessage(val title: AndroidStringText, val message: AndroidStringText)
+}

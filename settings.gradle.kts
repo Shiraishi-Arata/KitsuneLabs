@@ -24,8 +24,9 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "ZalithLauncher"
-include(":ZalithLauncher")
+rootProject.name = "KitsuneLabs"
+include(":KitsuneLabs")
+include(":KitsuneUi")
 include(":LWJGL")
 include(":LWJGL:patches")
 project(":LWJGL:patches").projectDir = file("LWJGL/patches")
@@ -33,9 +34,4 @@ include(":LWJGL:lwjgl-3.3.3")
 project(":LWJGL:lwjgl-3.3.3").projectDir = file("LWJGL/3.3.3")
 include(":LWJGL:lwjgl-3.4.1")
 project(":LWJGL:lwjgl-3.4.1").projectDir = file("LWJGL/3.4.1")
-include(":LayerController")
-include(":ColorPicker")
-include(":CardGrid")
 include(":Terracotta")
-include(":InputMap")
-include(":Guide")

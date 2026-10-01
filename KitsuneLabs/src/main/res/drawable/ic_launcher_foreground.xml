@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Adaptive-icon foreground: 108dp canvas, artwork confined to the central 72dp
+  safe zone so no launcher mask crops it.
+-->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item
+        android:drawable="@drawable/ic_launcher_logo"
+        android:width="72dp"
+        android:height="72dp"
+        android:gravity="center" />
+</layer-list>

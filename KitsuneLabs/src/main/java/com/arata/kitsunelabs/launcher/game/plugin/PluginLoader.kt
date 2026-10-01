@@ -1,0 +1,84 @@
+package com.arata.kitsunelabs.launcher.game.plugin
+
+import android.annotation.SuppressLint
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import com.arata.kitsunelabs.launcher.game.plugin.driver.DriverPluginManager
+import com.arata.kitsunelabs.launcher.game.plugin.ffmpeg.FFmpegPluginManager
+import com.arata.kitsunelabs.launcher.game.plugin.natives.NativePluginManager
+import com.arata.kitsunelabs.launcher.game.plugin.renderer.RendererPluginManager
+import com.arata.kitsunelabs.launcher.game.plugin.renderer_v2.RendererV2PluginManager
+import com.arata.kitsunelabs.launcher.game.renderer.Renderers
+import com.arata.kitsunelabs.launcher.utils.logging.Logger
+
+/**
+ * 统一插件的加载，保证仅获取一次应用列表
+ */
+object PluginLoader {
+    private var isInitialized: Boolean = false
+    private const val PACKAGE_FLAGS =
+        PackageManager.GET_META_DATA or PackageManager.GET_SHARED_LIBRARY_FILES
+
+    /**
+     * 所有已加载的应用插件
+     */
+    var allPlugins: List<ApkPlugin> = emptyList()
+        private set
+
+    @JvmStatic
+    @SuppressLint("QueryPermissionsNeeded")
+    fun loadAllPlugins(context: Context, force: Boolean = false) {
+        if (isInitialized && !force) return
+        isInitialized = true
+
+        val apkPluginList: MutableList<ApkPlugin> = mutableListOf()
+
+        DriverPluginManager.initDriver(context)
+        RendererPluginManager.clearPlugin()
+        RendererV2PluginManager.clearPlugin()
+        NativePluginManager.clearPlugin()
+
+        val queryIntentActivities =
+            context.packageManager.queryIntentActivities(
+                Intent(Intent.ACTION_MAIN),
+                PACKAGE_FLAGS
+            )
+        queryIntentActivities.forEach { resolve ->
+            val applicationInfo = resolve.activityInfo.applicationInfo
+            runCatching {
+                DriverPluginManager.parseApkPlugin(context, applicationInfo) { apkPluginList.add(it) }
+                RendererV2PluginManager.parseApkPlugin(context, applicationInfo) { apkPluginList.add(it) }
+                RendererPluginManager.parseApkPlugin(context, applicationInfo) { apkPluginList.add(it) }
+                NativePluginManager.parseApkPlugin(context, applicationInfo) { apkPluginList.add(it) }
+            }.onFailure { e ->
+                Logger.error("PluginLoader", "An exception was encountered while importing the software plugin ${applicationInfo.packageName}", e)
+            }
+        }
+        FFmpegPluginManager.loadPlugin(context) { apkPluginList.add(it) }
+
+        // 加载旧架构渲染器插件
+        RendererPluginManager.getRendererList().filter { plugin ->
+            !Renderers.addRenderer(plugin)
+        }.takeIf {
+            it.isNotEmpty()
+        }?.let { failedToLoadList ->
+            RendererPluginManager.removeRenderer(failedToLoadList)
+        }
+        // 加载新架构渲染器插件
+        RendererV2PluginManager.getRendererList().filter { plugin ->
+            !Renderers.addRenderer(plugin)
+        }.takeIf {
+            it.isNotEmpty()
+        }?.let { failedToLoadList ->
+            RendererV2PluginManager.removeRenderer(failedToLoadList)
+        }
+
+        // 去重已加载的插件
+        val seenPackages = mutableSetOf<String>()
+        apkPluginList.removeAll { !seenPackages.add(it.packageName) }
+
+        //全部已加载的插件
+        allPlugins = apkPluginList.sortedBy { it.appName }
+    }
+}

@@ -1,0 +1,100 @@
+package com.arata.kitsunelabs.launcher.ui.screens.main.crashlogs
+
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.LinearWavyProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import com.arata.kitsunelabs.launcher.R
+import com.arata.kitsunelabs.launcher.crashlogs.LinkNotFoundException
+import com.arata.kitsunelabs.launcher.ui.components.SimpleAlertDialog
+import com.arata.kitsunelabs.launcher.utils.string.getMessageOrToString
+
+/**
+ * 上传游戏崩溃日志操作流程
+ */
+sealed interface ShareLinkOperation {
+    data object None : ShareLinkOperation
+    /** 提示对话框 */
+    data object Tip : ShareLinkOperation
+    /**
+     * 上传日志中
+     * @param apiRoot API 站点链接，仅作透明化展示
+     */
+    data class Uploading(val apiRoot: String) : ShareLinkOperation
+    /** 发生错误，展示对话框 */
+    data class Error(val error: Throwable) : ShareLinkOperation
+}
+
+@Composable
+fun ShareLinkOperation(
+    operation: ShareLinkOperation,
+    onChange: (ShareLinkOperation) -> Unit,
+    onUpload: () -> Unit,
+    onUploadChancel: () -> Unit
+) {
+    when (operation) {
+        is ShareLinkOperation.None -> {}
+        is ShareLinkOperation.Tip -> {
+            SimpleAlertDialog(
+                title = stringResource(R.string.crash_link_share_button),
+                text = stringResource(R.string.crash_link_share_tip),
+                dismissByDialog = false,
+                onConfirm = onUpload,
+                onDismiss = {
+                    onChange(ShareLinkOperation.None)
+                }
+            )
+        }
+        is ShareLinkOperation.Uploading -> {
+            AlertDialog(
+                onDismissRequest = {},
+                title = {
+                    Text(
+                        text = stringResource(R.string.crash_link_share_button),
+                        style = MaterialTheme.typography.titleLarge
+                    )
+                },
+                text = {
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        Text(
+                            text = stringResource(R.string.crash_link_share_uploading, operation.apiRoot)
+                        )
+                        LinearWavyProgressIndicator(
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                },
+                confirmButton = {
+                    FilledTonalButton(
+                        onClick = onUploadChancel
+                    ) {
+                        Text(text = stringResource(R.string.generic_cancel))
+                    }
+                }
+            )
+        }
+        is ShareLinkOperation.Error -> {
+            SimpleAlertDialog(
+                title = stringResource(R.string.crash_link_share_failed),
+                text = when (val error = operation.error) {
+                    is LinkNotFoundException -> {
+                        stringResource(R.string.crash_link_share_failed_link_not_found)
+                    }
+                    else -> {
+                        error.getMessageOrToString()
+                    }
+                },
+                dismissByDialog = false,
+                onDismiss = {
+                    onChange(ShareLinkOperation.None)
+                }
+            )
+        }
+    }
+}

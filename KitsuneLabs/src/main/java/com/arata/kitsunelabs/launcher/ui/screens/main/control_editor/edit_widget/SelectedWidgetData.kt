@@ -1,0 +1,14 @@
+package com.arata.kitsunelabs.launcher.ui.screens.main.control_editor.edit_widget
+
+import com.arata.kitsunelabs.ui.layercontroller.observable.ObservableControlLayer
+import com.arata.kitsunelabs.ui.layercontroller.observable.ObservableWidget
+
+/**
+ * 将在组件编辑对话框中编辑的组件
+ * @param data 要编辑的组件
+ * @param layer 该组件所属的控件层
+ */
+data class SelectedWidgetData(
+    val data: ObservableWidget,
+    val layer: ObservableControlLayer
+)

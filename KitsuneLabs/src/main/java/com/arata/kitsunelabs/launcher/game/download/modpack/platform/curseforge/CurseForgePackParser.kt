@@ -1,0 +1,51 @@
+package com.arata.kitsunelabs.launcher.game.download.modpack.platform.curseforge
+
+import com.arata.kitsunelabs.launcher.game.download.modpack.platform.PackPlatform
+import com.arata.kitsunelabs.launcher.game.download.modpack.platform.SimplePackParser
+import com.arata.kitsunelabs.launcher.game.download.modpack.platform.mcbbs.MCBBSManifest
+import com.arata.kitsunelabs.launcher.game.download.modpack.platform.mcbbs.MCBBSPackMetaParser
+import com.arata.kitsunelabs.launcher.game.download.modpack.platform.multimc.MultiMCManifest
+import com.arata.kitsunelabs.launcher.game.download.modpack.platform.multimc.MultiMCPackParser
+import com.arata.kitsunelabs.launcher.utils.GSON
+import com.arata.kitsunelabs.launcher.utils.logging.Logger
+import java.io.File
+
+private const val TAG = "CurseForgePackParser"
+
+/**
+ * CurseForge 整合包解析器，用于尝试以 CurseForge 的格式解析整合包
+ */
+object CurseForgePackParser : SimplePackParser<CurseForgeManifest>(
+    indexFilePath = "manifest.json",
+    manifestClass = CurseForgeManifest::class.java,
+    extraProcess = extraProcess@{ root ->
+        //排除 MultiMC 整合包误判
+        val mccManifest = File(root, MultiMCPackParser.indexFilePath)
+        if (mccManifest.exists()) {
+            try {
+                GSON.fromJson(mccManifest.readText(), MultiMCManifest::class.java)
+                //成功识别为 MultiMC 整合包，则说明是误判为 CurseForge 整合包
+                return@extraProcess false
+            } catch (th: Throwable) {
+                Logger.warning(TAG, "An exception occurred while trying to exclude the MultiMC modpack.", th)
+            }
+        }
+        //排除 MCBBS 整合包误判
+        val mcbbsMeta = File(root, MCBBSPackMetaParser.indexFilePath)
+        if (mcbbsMeta.exists()) {
+            try {
+                GSON.fromJson(mcbbsMeta.readText(), MCBBSManifest::class.java)
+                //成功识别为 MCBBS 整合包，则说明是误判为 CurseForge 整合包
+                return@extraProcess false
+            } catch (th: Throwable) {
+                Logger.warning(TAG, "An exception occurred while trying to exclude the MCBBS modpack.", th)
+            }
+        }
+        true
+    },
+    buildPack = { root, manifest ->
+        CurseForgePack(root = root, manifest = manifest)
+    }
+) {
+    override fun getIdentifier(): String = PackPlatform.CurseForge.identifier
+}

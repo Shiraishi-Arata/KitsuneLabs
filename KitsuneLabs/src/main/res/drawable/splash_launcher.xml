@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Android 12+ splash screen icon.
+  The system renders this into a 240dp box but masks it to a 160dp circle, so the
+  artwork is sized to 153dp - the largest size at which the full composition
+  (including the small floating cubes) still fits inside that circle unclipped.
+-->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item
+        android:drawable="@drawable/splash_logo"
+        android:width="153dp"
+        android:height="153dp"
+        android:gravity="center" />
+</layer-list>
