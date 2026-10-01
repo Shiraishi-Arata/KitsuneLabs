@@ -285,7 +285,6 @@ fun AccountItem(
     avatarSize: Dp = 46.dp,
     color: Color = itemColor(),
     contentColor: Color = onItemColor(),
-    enabled: Boolean = true,
     refreshKey: Any? = null,
     onSelected: (Account) -> Unit = {},
     openChangeSkinDialog: () -> Unit = {},
@@ -304,10 +303,9 @@ fun AccountItem(
         contentColor = contentColor,
         shape = MaterialTheme.shapes.large,
         onClick = {
-            if (selected || !enabled) return@Surface
+            if (selected) return@Surface
             onSelected(account)
-        },
-        enabled = enabled
+        }
     ) {
         Row(
             modifier = Modifier
@@ -318,10 +316,9 @@ fun AccountItem(
             RadioButton(
                 selected = selected,
                 onClick = {
-                    if (selected || !enabled) return@RadioButton
+                    if (selected) return@RadioButton
                     onSelected(account)
-                },
-                enabled = enabled
+                }
             )
             PlayerFace(
                 modifier = Modifier.align(Alignment.CenterVertically),
