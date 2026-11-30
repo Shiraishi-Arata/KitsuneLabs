@@ -30,7 +30,7 @@ fun EmptyLoadingScreen(
         ) {
             Image(
                 modifier = Modifier.size(58.dp),
-                painter = painterResource(R.drawable.img_launcher),
+                painter = painterResource(R.drawable.ic_launcher_logo),
                 contentDescription = stringResource(R.string.generic_loading)
             )
             LinearWavyProgressIndicator(

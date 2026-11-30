@@ -243,7 +243,7 @@ class AccountManageViewModel @AssistedInject constructor(
             accounts = accounts,
             currentAccount = currentAccount,
             authServers = authServers,
-        _accountCapeOpMap
+            accountCapeOpMap = accountCapeOpMap
         )
     }.stateIn(
         scope = viewModelScope,
@@ -255,7 +255,7 @@ class AccountManageViewModel @AssistedInject constructor(
         val accounts: List<Account> = emptyList(),
         val currentAccount: Account? = null,
         val authServers: List<AuthServer> = emptyList(),
-        _accountCapeOpMap
+        val accountCapeOpMap: Map<String, List<PlayerProfile.Cape>> = emptyMap()
     )
 
     /**
