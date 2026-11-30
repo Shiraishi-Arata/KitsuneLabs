@@ -5,7 +5,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
 import com.arata.kitsunelabs.launcher.game.plugin.renderer_v2.data.RendererEnvConfig
-import com.arata.kitsunelabs.launcher.game.version.installed.getZalithVersionPath
+import com.arata.kitsunelabs.launcher.game.version.installed.getKitsuneVersionPath
 import com.arata.kitsunelabs.launcher.path.GLOBAL_JSON
 import com.arata.kitsunelabs.launcher.utils.logging.Logger
 import com.tencent.mmkv.MMKV
@@ -186,7 +186,7 @@ class VersionRendererConfigStore @WorkerThread constructor(
     versionFolder: File,
     private val legacyRendererIds: Map<String, String>
 ) : RendererConfigStore {
-    private val configFolder = getZalithVersionPath(versionFolder)
+    private val configFolder = getKitsuneVersionPath(versionFolder)
     private val configFile = File(configFolder, RendererEnvConfig.CONFIG_FILE_NAME)
     private var config = loadConfig()
 

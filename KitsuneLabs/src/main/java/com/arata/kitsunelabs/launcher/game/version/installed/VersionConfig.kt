@@ -345,7 +345,7 @@ class VersionConfig(
          */
         fun createIsolationForModPack(versionPath: File): VersionConfig {
             val config = createIsolation(versionPath)
-            val presetFile = File(getZalithVersionPath(versionPath), "version.config")
+            val presetFile = File(getKitsuneVersionPath(versionPath), "version.config")
             if (!presetFile.isFile) return config
 
             runCatching {
