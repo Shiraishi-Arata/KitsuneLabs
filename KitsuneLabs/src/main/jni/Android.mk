@@ -39,6 +39,7 @@ LOCAL_SRC_FILES := \
     java_exec_hooks.c \
     lwjgl_dlopen_hook.c \
     recorder_bridge.c \
+    recorder_audio.c \
 
 ifeq ($(TARGET_ARCH_ABI),arm64-v8a)
 LOCAL_CFLAGS += -DADRENO_POSSIBLE

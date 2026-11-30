@@ -10,6 +10,7 @@
 #include <android/log.h>
 #include <stdlib.h>
 #include "stdio_is.h"
+#include "recorder_audio.h"
 
 static _Atomic bool exit_tripped = false;
 
@@ -61,6 +62,9 @@ static bool init_exit_hook() {
     }
     int bhook_status = bytehook_init_p(BYTEHOOK_MODE_AUTOMATIC, false);
     if(bhook_status == BYTEHOOK_STATUS_CODE_OK) {
+        // OpenAL resolves AAudio through dlsym at runtime; hook it before
+        // Launcher.dlopenEngine() preloads libopenal.so.
+        recorder_audio_install_hooks((void *)bytehook_hook_all_p);
         bytehook_stub_t stub = bytehook_hook_all_p(NULL, "exit", &custom_exit, NULL, NULL);
         __android_log_print(ANDROID_LOG_INFO, "exit_hook", "Successfully initialized exit hook, stub=%p", stub);
         // SDL hook 与 exit hook 在同一进程内安装；游戏 JVM 内嵌于本进程，

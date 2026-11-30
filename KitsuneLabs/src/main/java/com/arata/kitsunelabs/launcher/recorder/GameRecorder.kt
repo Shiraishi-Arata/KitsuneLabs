@@ -17,6 +17,7 @@ import com.arata.kitsunelabs.launcher.utils.logging.Logger
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import java.io.File
+import java.nio.ByteBuffer
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -24,12 +25,17 @@ import java.util.Locale
 private const val TAG = "GameRecorder"
 private const val MIME = "video/avc"
 
+/* muxer の起動前に出たサンプルを抱える。 */
+private class PendingSample(
+    val data: ByteArray,
+    val info: MediaCodec.BufferInfo
+)
+
 /**
  * ゲーム画面だけを録るビルトインレコーダー。
  *
- * 権限ダイアログは出さない。画面キャプチャじゃなくてゲームの GL フレームバッファを
- * 直接読むから、操作レイヤーも IME も通知も入らない。フレームの取得時刻から
- * PTS を作るから、ゲームが重くなっても動画が早送りにならない。
+ * 画面は GL フレームバッファを直接読む。音は libopenal の AAudio 出力を
+ * フックして拾う。どちらも Android の権限ダイアログを出さない。
  */
 object GameRecorder {
     private enum class State { IDLE, RECORDING, STOPPING }
@@ -38,25 +44,44 @@ object GameRecorder {
     private val mainHandler = Handler(Looper.getMainLooper())
     private val _isRecording = MutableStateFlow(false)
 
-    /* 録画状態。ゲーム内メニューからそのまま collect して使える。 */
     val isRecording: StateFlow<Boolean> = _isRecording
 
     private var state: State = State.IDLE
     private var encoder: MediaCodec? = null
+    private var audioCapture: NativeAudioCapture? = null
     private var muxer: MediaMuxer? = null
     private var outputFile: File? = null
-    private var trackIndex = -1
+    private var videoFormat: MediaFormat? = null
+    private var audioFormat: MediaFormat? = null
+    private var videoTrackIndex = -1
+    private var audioTrackIndex = -1
+    private var videoFormatReady = false
+    private var audioFormatReady = false
     private var muxerStarted = false
+    private val pendingVideo = ArrayList<PendingSample>()
+    private val pendingAudio = ArrayList<PendingSample>()
+
     private var baseWallNs = 0L
     private var appContext: Context? = null
 
     /* キューに積めたフレーム数。フレームが全然来ないときの切り分け用。 */
     fun capturedFrames(): Int = RecorderBridge.nativeGetCapturedFrames()
 
+    /* 音が来ないときは動画だけでも muxer を始めるための猶予。 */
+    private val audioTimeout = Runnable {
+        synchronized(lock) {
+            if (state == State.RECORDING && !audioFormatReady) {
+                Logger.warning(TAG, "No audio stream seen; recording video only")
+                audioFormatReady = true
+                maybeStartMuxerLocked()
+            }
+        }
+    }
+
     /* 成功したら null、失敗したらユーザーに見せるエラーメッセージを返す。 */
     fun start(context: Context): String? {
-        // [lock] を持ったまま native を呼ばないで。変換スレッドが native のロックを
-        // 持ったまま onFrame() を呼んでるからデッドロックする。
+        // [lock] を持ったまま native を呼ばない。描画スレッドが native の
+        // ロックを持ったまま onFrame() を呼ぶからデッドロックする。
         val resolution = RecorderSettings.resolution.getValue()
         val frameRate = RecorderSettings.frameRate.getValue()
         if (!RecorderBridge.nativeConfigure(resolution.maxDimension, frameRate.fps)) {
@@ -69,22 +94,68 @@ object GameRecorder {
             state = State.RECORDING
             appContext = context.applicationContext
             baseWallNs = 0L
+            videoFormatReady = false
+            audioFormatReady = false
+            videoFormat = null
+            audioFormat = null
+            videoTrackIndex = -1
+            audioTrackIndex = -1
+            muxerStarted = false
+            pendingVideo.clear()
+            pendingAudio.clear()
             _isRecording.value = true
         }
 
         RecorderBridge.nativeSetRecording(true)
         Logger.info(TAG, "Recording started, fps=${frameRate.fps}, maxDimension=${resolution.maxDimension}")
+
+        // AAudio ストリームが見つかっていれば音も録る。見つからなければ
+        // 動画だけ。いずれにせよ権限リクエストは発生しない。
+        if (RecorderBridge.nativeAudioTapAvailable()) {
+            try {
+                val capture = NativeAudioCapture(
+                    baseNsProvider = { baseWallNs },
+                    onFormat = { format ->
+                        synchronized(lock) {
+                            audioFormat = format
+                            audioFormatReady = true
+                            maybeStartMuxerLocked()
+                        }
+                    },
+                    onSample = { data, info ->
+                        synchronized(lock) {
+                            writeOrBufferLocked(PendingSample(data, info), isVideo = false)
+                        }
+                    }
+                )
+                audioCapture = capture
+                capture.start()
+                mainHandler.postDelayed(audioTimeout, 1500L)
+            } catch (t: Throwable) {
+                Logger.error(TAG, "Audio tap failed to start", t)
+                audioCapture = null
+                synchronized(lock) { audioFormatReady = true }
+            }
+        } else {
+            synchronized(lock) { audioFormatReady = true }
+        }
+
         notifyService(context)
         return null
     }
 
-    /**
-     * 録画を止めて MP4 を完成させる。どのスレッドから呼んでもいいし、
-     * 録画してないときに呼んでも何も起きない。
-     */
+    /** 録画を止めて MP4 を完成させる。どのスレッドから呼んでもいい。 */
     fun stop() {
-        // まずキャプチャを止めてからエンコーダーを壊す。ロック順を逆にすると
-        // 絶対デッドロックするからな。
+        // 音を先に止めてエンコーダをドレインしてから、映像を止める。
+        val capture = audioCapture
+        audioCapture = null
+        mainHandler.removeCallbacks(audioTimeout)
+        try {
+            capture?.stop()
+        } catch (t: Throwable) {
+            Logger.error(TAG, "Audio capture stop failed", t)
+        }
+
         RecorderBridge.nativeSetRecording(false)
         val captured = capturedFrames()
         if (captured == 0) {
@@ -119,7 +190,6 @@ object GameRecorder {
             if (width < 2 || height < 2) return
             if (frame.size.toLong() != width.toLong() * height * 3 / 2) return
 
-            // フレーム数じゃなく取得時刻から PTS を出す。ここがズレると早送りになる。
             if (baseWallNs == 0L) {
                 baseWallNs = timestampNs
                 Logger.info(TAG, "First frame ${width}x${height}")
@@ -133,7 +203,7 @@ object GameRecorder {
                 }
                 val mediaCodec = encoder ?: return
                 val index = mediaCodec.dequeueInputBuffer(0)
-                if (index < 0) return // 詰まってたら捨てる
+                if (index < 0) return
 
                 val buffer = mediaCodec.getInputBuffer(index)
                 if (buffer == null) {
@@ -151,7 +221,6 @@ object GameRecorder {
         }
     }
 
-    /* [lock] を持った変換スレッドから呼ぶ。native の後始末はメインに投げる。 */
     private fun failLocked(reason: String) {
         Logger.error(TAG, reason)
         releaseEncoderLocked(finalize = false)
@@ -165,7 +234,6 @@ object GameRecorder {
         }
     }
 
-    /* 最初のフレームでエンコーダーと muxer を作る。 */
     private fun ensureEncoderLocked(width: Int, height: Int): Boolean {
         var newEncoder: MediaCodec? = null
         var newMuxer: MediaMuxer? = null
@@ -216,6 +284,45 @@ object GameRecorder {
         }
     }
 
+    /* 映像と音のフォーマットが揃ってから muxer を起動する。 */
+    private fun maybeStartMuxerLocked() {
+        val mediaMuxer = muxer ?: return
+        if (muxerStarted || !videoFormatReady || !audioFormatReady) return
+        videoTrackIndex = mediaMuxer.addTrack(videoFormat ?: return)
+        if (audioFormat != null) {
+            audioTrackIndex = mediaMuxer.addTrack(audioFormat ?: return)
+        } else {
+            Logger.warning(TAG, "Recording without audio track")
+        }
+        mediaMuxer.start()
+        muxerStarted = true
+        Logger.info(TAG, "Muxer started, video=$videoTrackIndex audio=$audioTrackIndex")
+        for (sample in pendingVideo) {
+            mediaMuxer.writeSampleData(videoTrackIndex, ByteBuffer.wrap(sample.data), sample.info)
+        }
+        for (sample in pendingAudio) {
+            if (audioTrackIndex < 0) break
+            mediaMuxer.writeSampleData(audioTrackIndex, ByteBuffer.wrap(sample.data), sample.info)
+        }
+        pendingVideo.clear()
+        pendingAudio.clear()
+    }
+
+    private fun writeOrBufferLocked(sample: PendingSample, isVideo: Boolean) {
+        val mediaMuxer = muxer
+        if (muxerStarted && mediaMuxer != null) {
+            val track = if (isVideo) videoTrackIndex else audioTrackIndex
+            if (track < 0) return
+            try {
+                mediaMuxer.writeSampleData(track, ByteBuffer.wrap(sample.data), sample.info)
+            } catch (t: Throwable) {
+                Logger.error(TAG, "Failed to write sample", t)
+            }
+        } else {
+            if (isVideo) pendingVideo.add(sample) else pendingAudio.add(sample)
+        }
+    }
+
     private fun drainLocked(mediaCodec: MediaCodec, finalize: Boolean) {
         val maxAttempts = if (finalize) 200 else 1
         val timeoutUs = if (finalize) 10_000L else 0L
@@ -226,23 +333,26 @@ object GameRecorder {
             val index = mediaCodec.dequeueOutputBuffer(info, timeoutUs)
             if (index == MediaCodec.INFO_TRY_AGAIN_LATER) return
             if (index == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
-                val mediaMuxer = muxer ?: return
-                if (!muxerStarted) {
-                    trackIndex = mediaMuxer.addTrack(mediaCodec.outputFormat)
-                    mediaMuxer.start()
-                    muxerStarted = true
-                    Logger.info(TAG, "Muxer started, track=$trackIndex")
-                }
+                videoFormat = mediaCodec.outputFormat
+                videoFormatReady = true
+                maybeStartMuxerLocked()
                 continue
             }
             if (index == MediaCodec.INFO_OUTPUT_BUFFERS_CHANGED) continue
             if (index < 0) return
 
             val output = mediaCodec.getOutputBuffer(index)
-            if (output != null && muxerStarted && info.size > 0 && trackIndex >= 0) {
+            if (output != null && info.size > 0) {
                 output.position(info.offset)
                 output.limit(info.offset + info.size)
-                muxer?.writeSampleData(trackIndex, output, info)
+                val copy = ByteArray(info.size)
+                output.get(copy)
+                writeOrBufferLocked(
+                    PendingSample(copy, MediaCodec.BufferInfo().apply {
+                        set(0, info.size, info.presentationTimeUs, info.flags)
+                    }),
+                    isVideo = true
+                )
             }
             val endOfStream = (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0
             mediaCodec.releaseOutputBuffer(index, false)
@@ -254,8 +364,6 @@ object GameRecorder {
     private fun releaseEncoderLocked(finalize: Boolean): File? {
         val mediaCodec = encoder
         val mediaMuxer = muxer
-        this.encoder = null
-        this.muxer = null
         if (mediaCodec == null) return null
 
         try {
@@ -265,6 +373,12 @@ object GameRecorder {
                 } catch (_: Throwable) {
                 }
                 drainLocked(mediaCodec, finalize = true)
+                // 音が来ていないときはここで動画だけの muxer を始める。
+                if (!muxerStarted) {
+                    videoFormatReady = true
+                    audioFormatReady = true
+                    maybeStartMuxerLocked()
+                }
             }
         } catch (t: Throwable) {
             Logger.error(TAG, "Failed while draining recorder", t)
@@ -278,21 +392,36 @@ object GameRecorder {
         } catch (_: Throwable) {
         }
 
+        // drain 中に muxer を必要とするから、ここで初めてフィールドを捨てる。
+        encoder = null
+        muxer = null
+
         var completed: File? = null
         if (mediaMuxer != null) {
             try {
                 if (muxerStarted) mediaMuxer.stop()
                 mediaMuxer.release()
                 completed = outputFile
-                Logger.info(TAG, "Recording saved to ${completed?.absolutePath}, started=$muxerStarted")
+                Logger.info(
+                    TAG,
+                    "Recording saved to ${completed?.absolutePath}, videoOnly=${audioTrackIndex < 0}"
+                )
             } catch (t: Throwable) {
                 Logger.error(TAG, "Failed to finalise recording", t)
                 completed = null
             }
         }
+        if (!finalize) outputFile?.delete()
         outputFile = null
-        trackIndex = -1
+        videoFormat = null
+        audioFormat = null
+        videoTrackIndex = -1
+        audioTrackIndex = -1
+        videoFormatReady = false
+        audioFormatReady = false
         muxerStarted = false
+        pendingVideo.clear()
+        pendingAudio.clear()
         return completed
     }
 

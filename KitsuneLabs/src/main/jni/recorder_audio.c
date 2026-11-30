@@ -31,7 +31,7 @@
 typedef void *(*dlsym_fn)(void *, const char *);
 typedef int32_t (*aaudio_write_fn)(void *, const void *, int32_t, int64_t);
 typedef int32_t (*aaudio_get_fn)(void *);
-typedef void (*hook_all_fn)(const char *, const char *, void *, void *, void *);
+typedef void *(*hook_all_fn)(const char *, const char *, void *, void *, void *);
 
 static dlsym_fn real_dlsym = NULL;
 static aaudio_write_fn real_write = NULL;
@@ -80,6 +80,17 @@ static void ring_push(const void *data, size_t len) {
 
 static void detect_stream_format(void *stream) {
     if (g_format != 0) return;
+    /* libopenal normally resolves these itself, but resolve them here too so
+     * the tap still works if only AAudioStream_write was dlsym-ed. */
+    if (real_get_rate == NULL) {
+        real_get_rate = (aaudio_get_fn)real_dlsym(RTLD_DEFAULT, "AAudioStream_getSampleRate");
+    }
+    if (real_get_channels == NULL) {
+        real_get_channels = (aaudio_get_fn)real_dlsym(RTLD_DEFAULT, "AAudioStream_getChannelCount");
+    }
+    if (real_get_format == NULL) {
+        real_get_format = (aaudio_get_fn)real_dlsym(RTLD_DEFAULT, "AAudioStream_getFormat");
+    }
     if (real_get_rate == NULL || real_get_channels == NULL || real_get_format == NULL) {
         return;
     }

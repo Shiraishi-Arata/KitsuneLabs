@@ -30,6 +30,25 @@ public final class RecorderBridge {
     /* 直近フレームのサイズを「幅 << 16 | 高さ」で返す。 */
     public static native int nativeGetLastFrameSize();
 
+    /* OpenAL/AAudio 出力タップ。権限ダイアログは一切出さない。 */
+    public static native void nativeAudioTapStart();
+
+    public static native void nativeAudioTapStop();
+
+    /** ゲームの AAudio ストリームが見つかったら true。 */
+    public static native boolean nativeAudioTapAvailable();
+
+    /** タップから PCM を読む。返値は読み取ったバイト数。 */
+    public static native int nativeAudioTapRead(byte[] dst, int length);
+
+    /** 検出したストリームのサンプリングレート / チャンネル数。 */
+    public static native int nativeAudioTapRate();
+
+    public static native int nativeAudioTapChannels();
+
+    /** リングバフから溢れて捨てたバイト数（診断用）。 */
+    public static native long nativeAudioTapDropped();
+
     /* キューに積んだフレーム数。デバッグ用。 */
     public static native int nativeGetCapturedFrames();
 
