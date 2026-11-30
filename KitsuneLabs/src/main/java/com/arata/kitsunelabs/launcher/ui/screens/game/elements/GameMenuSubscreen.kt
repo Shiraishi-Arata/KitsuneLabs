@@ -39,8 +39,12 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.arata.kitsunelabs.launcher.R
 import com.arata.kitsunelabs.launcher.game.sdl.SdlBridge
+import com.arata.kitsunelabs.launcher.recorder.GameRecorder
 import com.arata.kitsunelabs.launcher.setting.ControlSettings
 import com.arata.kitsunelabs.launcher.setting.GameUiSettings
+import com.arata.kitsunelabs.launcher.setting.RecorderFrameRate
+import com.arata.kitsunelabs.launcher.setting.RecorderResolution
+import com.arata.kitsunelabs.launcher.setting.RecorderSettings
 import com.arata.kitsunelabs.launcher.setting.RendererSettings
 import com.arata.kitsunelabs.launcher.setting.enums.FpsDisplayMode
 import com.arata.kitsunelabs.launcher.setting.enums.GamepadInputMode
@@ -266,6 +270,31 @@ private fun GameActionContent(
             Spacer(modifier = Modifier.height(8.dp))
         }
 
+        // ビルトインレコーダー。ゲーム画面だけ録る。操作レイヤーも IME も通知も入らない。
+        item {
+            val recording by GameRecorder.isRecording.collectAsState()
+            MenuTextButton(
+                modifier = Modifier.fillMaxWidth(),
+                text = stringResource(
+                    if (recording) R.string.recorder_stop else R.string.recorder_start
+                ),
+                onClick = {
+                    if (recording) {
+                        GameRecorder.stop()
+                        onShowToast(androidText(R.string.recorder_stopped), Toast.LENGTH_SHORT)
+                    } else {
+                        val error = GameRecorder.start(context)
+                        if (error != null) {
+                            onShowToast(androidText(error), Toast.LENGTH_LONG)
+                        } else {
+                            onShowToast(androidText(R.string.recorder_started), Toast.LENGTH_SHORT)
+                        }
+                    }
+                },
+                color = color,
+                contentColor = contentColor,
+            )
+        }
         //开启菜单悬浮窗
         item {
             MenuSwitchButton(

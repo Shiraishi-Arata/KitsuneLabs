@@ -11,6 +11,7 @@
 #include <unistd.h>
 #include "gl_bridge.h"
 #include "egl_loader.h"
+#include "recorder_bridge.h"
 
 //
 // Created by maks on 17.09.2022.
@@ -180,11 +181,23 @@ void gl_swap_surface(gl_render_window_t* bundle) {
                             nativeWindowWidth, nativeWindowHeight);
     }
 
-    // 无新窗口可用，回退到 1x1 pbuffer 避免渲染彻底中断
-    __android_log_print(ANDROID_LOG_ERROR, g_LogTag, "No new native surface, switching to 1x1 pbuffer");
+    // 新しい Window が無いときは pbuffer に逃がして描画を止めない。
+    // 録画中は元のゲームサイズを維持する。バックグラウンドで Surface を壊されても
+    // 1 フレーム分をちゃんと読めるようにするため。大きい pbuffer が作れない
+    // ドライバは 1x1 にフォールバックする。
+    int pbuffer_w = 1, pbuffer_h = 1;
+    if (recorder_wants_fullsize_pbuffer() &&
+        pojav_environ->savedWidth > 1 && pojav_environ->savedHeight > 1) {
+        pbuffer_w = pojav_environ->savedWidth;
+        pbuffer_h = pojav_environ->savedHeight;
+    }
+    EGLint pbuffer_attrs[] = {EGL_WIDTH, pbuffer_w, EGL_HEIGHT, pbuffer_h, EGL_NONE};
     bundle->nativeSurface = NULL;
-    const EGLint pbuffer_attrs[] = {EGL_WIDTH, 1 , EGL_HEIGHT, 1, EGL_NONE};
     bundle->surface = eglCreatePbufferSurface_p(g_EglDisplay, bundle->config, pbuffer_attrs);
+    if (bundle->surface == EGL_NO_SURFACE && (pbuffer_w != 1 || pbuffer_h != 1)) {
+        const EGLint tiny_attrs[] = {EGL_WIDTH, 1, EGL_HEIGHT, 1, EGL_NONE};
+        bundle->surface = eglCreatePbufferSurface_p(g_EglDisplay, bundle->config, tiny_attrs);
+    }
 }
 
 void gl_make_current(gl_render_window_t* bundle) {

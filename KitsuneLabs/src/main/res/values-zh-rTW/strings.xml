@@ -1642,4 +1642,24 @@
     <string name="note_weaver_wet">濕度</string>
     <string name="note_weaver_room_size">房間大小</string>
     <string name="note_weaver_damping">阻尼</string>
+
+    <string name="recorder_title">遊戲錄製</string>
+    <string name="recorder_start">開始錄製</string>
+    <string name="recorder_stop">停止錄製</string>
+    <string name="recorder_started">正在錄製遊戲（不含按鍵懸浮窗與輸入法）</string>
+    <string name="recorder_stopped">錄影已儲存至 Movies/KitsuneLabs</string>
+    <string name="recorder_error_start">目前渲染器不支援錄製</string>
+    <string name="recorder_resolution">錄製解析度</string>
+    <string name="recorder_resolution_native">原生</string>
+    <string name="recorder_resolution_480p">480p</string>
+    <string name="recorder_resolution_720p">720p</string>
+    <string name="recorder_resolution_1080p">1080p</string>
+    <string name="recorder_fps">錄製幀率</string>
+    <string name="recorder_fps_15">15 FPS</string>
+    <string name="recorder_fps_30">30 FPS</string>
+    <string name="recorder_fps_60">60 FPS</string>
+    <string name="recorder_bitrate">影片位元率 (Mbps)</string>
+    <string name="recorder_notification_recording">正在錄製遊戲</string>
+    <string name="recorder_action_start">錄製</string>
+    <string name="recorder_action_stop">停止</string>
 </resources>

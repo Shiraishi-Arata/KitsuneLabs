@@ -443,4 +443,24 @@
     <string name="guide_joystick_events_events_text1">อีเวนต์ที่ทริกเกอร์ได้จะเหมือนกับปุ่มปกติ ยืดหยุ่นสูงมาก</string>
     <string name="guide_joystick_events_events_text2">หากต้องการเพียงควบคุมเกม แค่แก้ไขการผูกปุ่มจริงในส่วน “ปุ่ม” ก็พอ</string>
     <string name="about_acknowledgements_modrinth_text">%s พอร์ตพรีเซ็ตภาพเคลื่อนไหวโมเดลผู้เล่นจาก Modrinth</string>
+
+    <string name="recorder_title">เครื่องบันทึกหน้าจอ</string>
+    <string name="recorder_start">เริ่มบันทึก</string>
+    <string name="recorder_stop">หยุดบันทึก</string>
+    <string name="recorder_started">กำลังบันทึกเกม (ไม่รวมปุ่มควบคุมและแป้นพิมพ์)</string>
+    <string name="recorder_stopped">บันทึกวิดีโอไว้ที่ Movies/KitsuneLabs แล้ว</string>
+    <string name="recorder_error_start">ไม่รองรับการบันทึกด้วยตัวเรนเดอร์นี้</string>
+    <string name="recorder_resolution">ความละเอียดการบันทึก</string>
+    <string name="recorder_resolution_native">ดั้งเดิม</string>
+    <string name="recorder_resolution_480p">480p</string>
+    <string name="recorder_resolution_720p">720p</string>
+    <string name="recorder_resolution_1080p">1080p</string>
+    <string name="recorder_fps">อัตราเฟรมการบันทึก</string>
+    <string name="recorder_fps_15">15 FPS</string>
+    <string name="recorder_fps_30">30 FPS</string>
+    <string name="recorder_fps_60">60 FPS</string>
+    <string name="recorder_bitrate">อัตราบิตวิดีโอ (Mbps)</string>
+    <string name="recorder_notification_recording">กำลังบันทึกเกม</string>
+    <string name="recorder_action_start">บันทึก</string>
+    <string name="recorder_action_stop">หยุด</string>
 </resources>

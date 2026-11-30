@@ -3202,4 +3202,43 @@
     <string name="note_weaver_room_size">Room size</string>
     <!-- Parameter slider in the NoteWeaver reverb effect -->
     <string name="note_weaver_damping">Damping</string>
+
+    <!-- In-game menu section title for the built-in game-only recorder -->
+    <string name="recorder_title">Screen recorder</string>
+    <!-- In-game menu / notification action that starts framebuffer recording -->
+    <string name="recorder_start">Start recording</string>
+    <!-- In-game menu / notification action that stops and saves the recording -->
+    <string name="recorder_stop">Stop recording</string>
+    <!-- Toast shown when recording starts -->
+    <string name="recorder_started">Recording game (overlay and keyboard are excluded)</string>
+    <!-- Toast shown when a recording is saved -->
+    <string name="recorder_stopped">Recording saved to Movies/KitsuneLabs</string>
+    <!-- Toast shown when the recorder cannot be initialized on the current renderer -->
+    <string name="recorder_error_start">Recording is not supported by this renderer</string>
+    <!-- Setting label for the maximum recording resolution -->
+    <string name="recorder_resolution">Recording resolution</string>
+    <!-- Recording resolution option: keep the game's native framebuffer size -->
+    <string name="recorder_resolution_native">Native</string>
+    <!-- Recording resolution option: cap the longest side at 480 pixels -->
+    <string name="recorder_resolution_480p">480p</string>
+    <!-- Recording resolution option: cap the longest side at 720 pixels -->
+    <string name="recorder_resolution_720p">720p</string>
+    <!-- Recording resolution option: cap the longest side at 1080 pixels -->
+    <string name="recorder_resolution_1080p">1080p</string>
+    <!-- Setting label for the recording frame rate -->
+    <string name="recorder_fps">Recording frame rate</string>
+    <!-- Recording frame rate option -->
+    <string name="recorder_fps_15">15 FPS</string>
+    <!-- Recording frame rate option -->
+    <string name="recorder_fps_30">30 FPS</string>
+    <!-- Recording frame rate option -->
+    <string name="recorder_fps_60">60 FPS</string>
+    <!-- Setting label for the H.264 encoding bitrate slider -->
+    <string name="recorder_bitrate">Video bitrate (Mbps)</string>
+    <!-- Game service notification text while a recording is in progress -->
+    <string name="recorder_notification_recording">Recording game</string>
+    <!-- Short notification action label for starting recording -->
+    <string name="recorder_action_start">Record</string>
+    <!-- Short notification action label for stopping recording -->
+    <string name="recorder_action_stop">Stop</string>
 </resources>

@@ -1041,4 +1041,24 @@
     <string name="guide_joystick_events_events_text1">트리거할 수 있는 이벤트는 일반 버튼과 동일하며 자유도가 매우 높습니다</string>
     <string name="guide_joystick_events_events_text2">게임 조작만 하려는 경우라면 “키” 섹션에서 실제 키 바인딩만 편집하면 됩니다</string>
     <string name="generic_retry">재시도</string>
+
+    <string name="recorder_title">화면 녹화</string>
+    <string name="recorder_start">녹화 시작</string>
+    <string name="recorder_stop">녹화 중지</string>
+    <string name="recorder_started">게임 녹화 중 (조작 버튼과 키보드는 제외)</string>
+    <string name="recorder_stopped">녹화를 Movies/KitsuneLabs에 저장했습니다</string>
+    <string name="recorder_error_start">이 렌더러에서는 녹화가 지원되지 않습니다</string>
+    <string name="recorder_resolution">녹화 해상도</string>
+    <string name="recorder_resolution_native">기본</string>
+    <string name="recorder_resolution_480p">480p</string>
+    <string name="recorder_resolution_720p">720p</string>
+    <string name="recorder_resolution_1080p">1080p</string>
+    <string name="recorder_fps">녹화 프레임 속도</string>
+    <string name="recorder_fps_15">15 FPS</string>
+    <string name="recorder_fps_30">30 FPS</string>
+    <string name="recorder_fps_60">60 FPS</string>
+    <string name="recorder_bitrate">동영상 비트레이트 (Mbps)</string>
+    <string name="recorder_notification_recording">게임 녹화 중</string>
+    <string name="recorder_action_start">녹화</string>
+    <string name="recorder_action_stop">중지</string>
 </resources>

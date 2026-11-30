@@ -41,6 +41,10 @@
 
 
 -keep class com.arata.kitsunelabs.launcher.bridge.** { *; }
+# libpojavexec の JNI から名前指定で呼ばれる（描画スレッド）
+-keep class com.arata.kitsunelabs.launcher.recorder.RecorderBridge {
+    *;
+}
 -keep class com.arata.kitsunelabs.launcher.utils.device.VulkanChecker {
     *;
 }

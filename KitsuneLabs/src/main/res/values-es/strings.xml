@@ -1088,4 +1088,24 @@
     <string name="servers_list">Servidores</string>
     <string name="renderer_config_mg_fsr1_quality">Calidad</string>
     <string name="game_vulkan_check_dep_optional">Opcional:</string>
+
+    <string name="recorder_title">Grabador de pantalla</string>
+    <string name="recorder_start">Iniciar grabación</string>
+    <string name="recorder_stop">Detener grabación</string>
+    <string name="recorder_started">Grabando el juego (sin controles táctiles ni teclado)</string>
+    <string name="recorder_stopped">Grabación guardada en Movies/KitsuneLabs</string>
+    <string name="recorder_error_start">La grabación no es compatible con este renderizador</string>
+    <string name="recorder_resolution">Resolución de grabación</string>
+    <string name="recorder_resolution_native">Nativa</string>
+    <string name="recorder_resolution_480p">480p</string>
+    <string name="recorder_resolution_720p">720p</string>
+    <string name="recorder_resolution_1080p">1080p</string>
+    <string name="recorder_fps">Fotogramas por segundo de grabación</string>
+    <string name="recorder_fps_15">15 FPS</string>
+    <string name="recorder_fps_30">30 FPS</string>
+    <string name="recorder_fps_60">60 FPS</string>
+    <string name="recorder_bitrate">Tasa de bits de vídeo (Mbps)</string>
+    <string name="recorder_notification_recording">Grabando el juego</string>
+    <string name="recorder_action_start">Grabar</string>
+    <string name="recorder_action_stop">Detener</string>
 </resources>

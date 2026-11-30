@@ -1234,4 +1234,24 @@
     <string name="guide_joystick_events_lock_text4">Toque no botão para editar os eventos de acionamento</string>
     <string name="guide_joystick_events_events_text1">Os eventos acionáveis são os mesmos dos botões normais, com muita liberdade</string>
     <string name="guide_joystick_events_events_text2">Se quiser apenas controlar o jogo, edite as associações de teclas reais na secção “Chave”</string>
+
+    <string name="recorder_title">Gravador de ecrã</string>
+    <string name="recorder_start">Iniciar gravação</string>
+    <string name="recorder_stop">Parar gravação</string>
+    <string name="recorder_started">A gravar o jogo (sem controlos e teclado)</string>
+    <string name="recorder_stopped">Gravação guardada em Movies/KitsuneLabs</string>
+    <string name="recorder_error_start">A gravação não é suportada por este renderizador</string>
+    <string name="recorder_resolution">Resolução da gravação</string>
+    <string name="recorder_resolution_native">Nativa</string>
+    <string name="recorder_resolution_480p">480p</string>
+    <string name="recorder_resolution_720p">720p</string>
+    <string name="recorder_resolution_1080p">1080p</string>
+    <string name="recorder_fps">Taxa de fotogramas da gravação</string>
+    <string name="recorder_fps_15">15 FPS</string>
+    <string name="recorder_fps_30">30 FPS</string>
+    <string name="recorder_fps_60">60 FPS</string>
+    <string name="recorder_bitrate">Taxa de bits do vídeo (Mbps)</string>
+    <string name="recorder_notification_recording">A gravar o jogo</string>
+    <string name="recorder_action_start">Gravar</string>
+    <string name="recorder_action_stop">Parar</string>
 </resources>

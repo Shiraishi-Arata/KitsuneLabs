@@ -86,6 +86,7 @@ import com.arata.kitsunelabs.launcher.game.input.CharacterSenderStrategy
 import com.arata.kitsunelabs.launcher.game.input.LWJGLCharSender
 import com.arata.kitsunelabs.launcher.game.launch.GameLauncher
 import com.arata.kitsunelabs.launcher.game.launch.GameService
+import com.arata.kitsunelabs.launcher.recorder.GameRecorder
 import com.arata.kitsunelabs.launcher.game.launch.JvmLaunchInfo
 import com.arata.kitsunelabs.launcher.game.launch.JvmLauncher
 import com.arata.kitsunelabs.launcher.game.launch.LaunchConfig
@@ -900,6 +901,8 @@ class VMActivity : BaseAppCompatActivity(), SurfaceTextureListener {
     }
 
     private fun stopAllService() {
+        // ゲームプロセスが消える前に、録画中ならちゃんとファイルを完成させておく。
+        GameRecorder.stop()
         stopService(Intent(this, GameService::class.java))
         if (TerracottaVPNService.isRunning()) {
             //停止指令必须用 stopService 下发

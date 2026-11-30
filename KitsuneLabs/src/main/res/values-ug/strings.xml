@@ -157,4 +157,24 @@
     <string name="splash_arch_mismatch_desc1">APK ئىچىدىكى ئىجرا مۇھىتلىرى ئۈسكۈنىڭىزگە ماس كەلمەيدۇ، ئويۇننى قوزغىتىشقا ئىشلەتكىلى بولمايدۇ.</string>
     <string name="splash_arch_mismatch_desc2">رەسمىي يولدىن %s ئۈسكۈنىسى ئۈچۈن APK چۈشۈرۈپ، ئەسلىدىكىنىڭ ئۈستىگە قاچىلاڭ.</string>
     <string name="splash_arch_mismatch_footer">ئارخىتېكتورا ئۇچۇرى APK بىنا قىلىش سەپلىمىسى ۋە سىستېما نەتىجىسىدىن كېلىدۇ، پەقەت پايدىلىنىشقا.</string>
+
+    <string name="recorder_title">ئېكران خاتىرىلىگۈچ</string>
+    <string name="recorder_start">خاتىرىلەشنى باشلاش</string>
+    <string name="recorder_stop">خاتىرىلەشنى توختىتىش</string>
+    <string name="recorder_started">ئويۇن خاتىرىلىنىۋاتىدۇ (كونترول ۋە كۇنۇپكا تاختىسى يوق)</string>
+    <string name="recorder_stopped">خاتىرە Movies/KitsuneLabs غا ساقلاندى</string>
+    <string name="recorder_error_start">بۇ رەڭ سىزغۇچ خاتىرىلەشنى قوللىمايدۇ</string>
+    <string name="recorder_resolution">خاتىرىلەش ئېنىقلىقى</string>
+    <string name="recorder_resolution_native">ئەسلى</string>
+    <string name="recorder_resolution_480p">480p</string>
+    <string name="recorder_resolution_720p">720p</string>
+    <string name="recorder_resolution_1080p">1080p</string>
+    <string name="recorder_fps">خاتىرىلەش كادىر نىسبىتى</string>
+    <string name="recorder_fps_15">15 FPS</string>
+    <string name="recorder_fps_30">30 FPS</string>
+    <string name="recorder_fps_60">60 FPS</string>
+    <string name="recorder_bitrate">سىن بىت نىسبىتى (Mbps)</string>
+    <string name="recorder_notification_recording">ئويۇن خاتىرىلىنىۋاتىدۇ</string>
+    <string name="recorder_action_start">خاتىرىلەش</string>
+    <string name="recorder_action_stop">توختىتىش</string>
 </resources>

@@ -1479,4 +1479,24 @@
     <string name="home_server_card_refresh_failed">Gagal memperbarui informasi server</string>
     <string name="settings_renderer_max_refresh_rate_title">Minta Refresh Rate Maksimum</string>
     <string name="settings_renderer_max_refresh_rate_summary">Minta layar beralih ke refresh rate tertinggi yang didukung pada resolusi saat ini untuk menghilangkan batas frame rate pada beberapa perangkat</string>
+
+    <string name="recorder_title">Perekam layar</string>
+    <string name="recorder_start">Mulai merekam</string>
+    <string name="recorder_stop">Hentikan perekaman</string>
+    <string name="recorder_started">Merekam game (tanpa overlay kontrol dan keyboard)</string>
+    <string name="recorder_stopped">Rekaman disimpan di Movies/KitsuneLabs</string>
+    <string name="recorder_error_start">Perekaman tidak didukung oleh renderer ini</string>
+    <string name="recorder_resolution">Resolusi perekaman</string>
+    <string name="recorder_resolution_native">Asli</string>
+    <string name="recorder_resolution_480p">480p</string>
+    <string name="recorder_resolution_720p">720p</string>
+    <string name="recorder_resolution_1080p">1080p</string>
+    <string name="recorder_fps">Frame rate perekaman</string>
+    <string name="recorder_fps_15">15 FPS</string>
+    <string name="recorder_fps_30">30 FPS</string>
+    <string name="recorder_fps_60">60 FPS</string>
+    <string name="recorder_bitrate">Bitrate video (Mbps)</string>
+    <string name="recorder_notification_recording">Sedang merekam game</string>
+    <string name="recorder_action_start">Rekam</string>
+    <string name="recorder_action_stop">Hentikan</string>
 </resources>

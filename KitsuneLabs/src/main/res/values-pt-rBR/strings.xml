@@ -1555,4 +1555,24 @@
     <string name="settings_renderer_sfpew_plugin_layer_title">Camada de compatibilidade SFPEW (plugins de renderização)</string>
     <string name="settings_renderer_sfpew_plugin_layer_summary">Adiciona SimpleFPEWrapper ao renderizador plugins sem suporte a pipeline de função fixa para renderização legado da OpenGL 1.x/2.1</string>
     <string name="generic_retry">Tentar novamente</string>
+
+    <string name="recorder_title">Gravador de tela</string>
+    <string name="recorder_start">Iniciar gravação</string>
+    <string name="recorder_stop">Parar gravação</string>
+    <string name="recorder_started">Gravando o jogo (sem controles e teclado)</string>
+    <string name="recorder_stopped">Gravação salva em Movies/KitsuneLabs</string>
+    <string name="recorder_error_start">A gravação não é suportada por este renderizador</string>
+    <string name="recorder_resolution">Resolução da gravação</string>
+    <string name="recorder_resolution_native">Nativa</string>
+    <string name="recorder_resolution_480p">480p</string>
+    <string name="recorder_resolution_720p">720p</string>
+    <string name="recorder_resolution_1080p">1080p</string>
+    <string name="recorder_fps">Taxa de quadros da gravação</string>
+    <string name="recorder_fps_15">15 FPS</string>
+    <string name="recorder_fps_30">30 FPS</string>
+    <string name="recorder_fps_60">60 FPS</string>
+    <string name="recorder_bitrate">Taxa de bits do vídeo (Mbps)</string>
+    <string name="recorder_notification_recording">Gravando o jogo</string>
+    <string name="recorder_action_start">Gravar</string>
+    <string name="recorder_action_stop">Parar</string>
 </resources>

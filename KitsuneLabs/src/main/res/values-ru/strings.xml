@@ -1251,4 +1251,24 @@
     <string name="guide_joystick_events_lock_text4">Нажмите на кнопку, чтобы отредактировать события срабатывания</string>
     <string name="guide_joystick_events_events_text1">Задействуемые события такие же, как у обычных кнопок, — свободы очень много</string>
     <string name="guide_joystick_events_events_text2">Если нужно только управлять игрой, просто отредактируйте привязки клавиш в разделе «Клавиша»</string>
+
+    <string name="recorder_title">Запись экрана</string>
+    <string name="recorder_start">Начать запись</string>
+    <string name="recorder_stop">Остановить запись</string>
+    <string name="recorder_started">Идёт запись игры (без панели управления и клавиатуры)</string>
+    <string name="recorder_stopped">Запись сохранена в Movies/KitsuneLabs</string>
+    <string name="recorder_error_start">Запись не поддерживается этим рендерером</string>
+    <string name="recorder_resolution">Разрешение записи</string>
+    <string name="recorder_resolution_native">Оригинальное</string>
+    <string name="recorder_resolution_480p">480p</string>
+    <string name="recorder_resolution_720p">720p</string>
+    <string name="recorder_resolution_1080p">1080p</string>
+    <string name="recorder_fps">Частота кадров записи</string>
+    <string name="recorder_fps_15">15 FPS</string>
+    <string name="recorder_fps_30">30 FPS</string>
+    <string name="recorder_fps_60">60 FPS</string>
+    <string name="recorder_bitrate">Битрейт видео (Мбит/с)</string>
+    <string name="recorder_notification_recording">Идёт запись игры</string>
+    <string name="recorder_action_start">Запись</string>
+    <string name="recorder_action_stop">Стоп</string>
 </resources>

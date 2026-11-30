@@ -1242,4 +1242,24 @@
     <string name="guide_joystick_events_lock_text4">Tetikleme etkinliklerini düzenlemek için düğmeye dokunun</string>
     <string name="guide_joystick_events_events_text1">Tetiklenebilen etkinlikler normal düğmelerle aynıdır, özgürlük çok yüksektir</string>
     <string name="guide_joystick_events_events_text2">Sadece oyunu kontrol etmek istiyorsanız “Tuş” bölümündeki gerçek tuş atamalarını düzenlemeniz yeterlidir</string>
+
+    <string name="recorder_title">Ekran kaydı</string>
+    <string name="recorder_start">Kaydı başlat</string>
+    <string name="recorder_stop">Kaydı durdur</string>
+    <string name="recorder_started">Oyun kaydediliyor (kontroller ve klavye hariç)</string>
+    <string name="recorder_stopped">Kayıt Movies/KitsuneLabs klasörüne kaydedildi</string>
+    <string name="recorder_error_start">Bu renderlayıcı kaydı desteklemiyor</string>
+    <string name="recorder_resolution">Kayıt çözünürlüğü</string>
+    <string name="recorder_resolution_native">Yerel</string>
+    <string name="recorder_resolution_480p">480p</string>
+    <string name="recorder_resolution_720p">720p</string>
+    <string name="recorder_resolution_1080p">1080p</string>
+    <string name="recorder_fps">Kayıt kare hızı</string>
+    <string name="recorder_fps_15">15 FPS</string>
+    <string name="recorder_fps_30">30 FPS</string>
+    <string name="recorder_fps_60">60 FPS</string>
+    <string name="recorder_bitrate">Video bit hızı (Mbps)</string>
+    <string name="recorder_notification_recording">Oyun kaydediliyor</string>
+    <string name="recorder_action_start">Kaydet</string>
+    <string name="recorder_action_stop">Durdur</string>
 </resources>

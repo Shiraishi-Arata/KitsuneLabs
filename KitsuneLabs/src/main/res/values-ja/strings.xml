@@ -1200,4 +1200,24 @@
     <string name="guide_joystick_events_lock_text4">ボタンをタップしてトリガーイベントを編集してください</string>
     <string name="guide_joystick_events_events_text1">トリガーできるイベントは通常のボタンと同じで、自由度がとても高いです</string>
     <string name="guide_joystick_events_events_text2">ゲームの操作だけに使いたい場合は、「キー」セクションで実際のキーバインドを編集してください</string>
+
+    <string name="recorder_title">画面録画</string>
+    <string name="recorder_start">録画を開始</string>
+    <string name="recorder_stop">録画を停止</string>
+    <string name="recorder_started">ゲームを録画中（操作ボタン・キーボードは除外）</string>
+    <string name="recorder_stopped">録画を Movies/KitsuneLabs に保存しました</string>
+    <string name="recorder_error_start">このレンダラーでは録画できません</string>
+    <string name="recorder_resolution">録画解像度</string>
+    <string name="recorder_resolution_native">ネイティブ</string>
+    <string name="recorder_resolution_480p">480p</string>
+    <string name="recorder_resolution_720p">720p</string>
+    <string name="recorder_resolution_1080p">1080p</string>
+    <string name="recorder_fps">録画フレームレート</string>
+    <string name="recorder_fps_15">15 FPS</string>
+    <string name="recorder_fps_30">30 FPS</string>
+    <string name="recorder_fps_60">60 FPS</string>
+    <string name="recorder_bitrate">動画ビットレート (Mbps)</string>
+    <string name="recorder_notification_recording">ゲームを録画中</string>
+    <string name="recorder_action_start">録画</string>
+    <string name="recorder_action_stop">停止</string>
 </resources>

@@ -317,4 +317,24 @@
     <string name="guide_joystick_events_events_text1">Ang mga event na maaaring i-trigger ay pareho lang ng sa mga ordinaryong button, napakalaya nito</string>
     <string name="guide_joystick_events_events_text2">Kung gusto mo lang kontrolin ang laro, i-edit lang ang mga aktwal na key binding sa section na “Key”</string>
     <string name="about_acknowledgements_modrinth_text">%s nag-port ng mga preset ng animation ng player model mula sa Modrinth</string>
+
+    <string name="recorder_title">Pagre-record ng screen</string>
+    <string name="recorder_start">Simulan ang pagre-record</string>
+    <string name="recorder_stop">Ihinto ang pagre-record</string>
+    <string name="recorder_started">Nagre-record ng laro (hindi kasama ang controls at keyboard)</string>
+    <string name="recorder_stopped">Nai-save ang recording sa Movies/KitsuneLabs</string>
+    <string name="recorder_error_start">Hindi sinusuportahan ng renderer na ito ang pagre-record</string>
+    <string name="recorder_resolution">Resolusyon ng pagre-record</string>
+    <string name="recorder_resolution_native">Orihinal</string>
+    <string name="recorder_resolution_480p">480p</string>
+    <string name="recorder_resolution_720p">720p</string>
+    <string name="recorder_resolution_1080p">1080p</string>
+    <string name="recorder_fps">Frame rate ng pagre-record</string>
+    <string name="recorder_fps_15">15 FPS</string>
+    <string name="recorder_fps_30">30 FPS</string>
+    <string name="recorder_fps_60">60 FPS</string>
+    <string name="recorder_bitrate">Bitrate ng video (Mbps)</string>
+    <string name="recorder_notification_recording">Nagre-record ng laro</string>
+    <string name="recorder_action_start">I-record</string>
+    <string name="recorder_action_stop">Ihinto</string>
 </resources>

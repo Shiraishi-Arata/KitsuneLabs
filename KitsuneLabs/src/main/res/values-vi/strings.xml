@@ -1467,4 +1467,24 @@
     <string name="fm_editor_non_printable">Ký tự ẩn</string>
     <string name="fm_nav_back">Quay lại</string>
     <string name="fm_nav_forward">Tiến lên</string>
+
+    <string name="recorder_title">Trình ghi màn hình</string>
+    <string name="recorder_start">Bắt đầu ghi</string>
+    <string name="recorder_stop">Dừng ghi</string>
+    <string name="recorder_started">Đang ghi game (không bao gồm nút điều khiển và bàn phím)</string>
+    <string name="recorder_stopped">Đã lưu video vào Movies/KitsuneLabs</string>
+    <string name="recorder_error_start">Trình kết xuất này không hỗ trợ ghi hình</string>
+    <string name="recorder_resolution">Độ phân giải ghi hình</string>
+    <string name="recorder_resolution_native">Gốc</string>
+    <string name="recorder_resolution_480p">480p</string>
+    <string name="recorder_resolution_720p">720p</string>
+    <string name="recorder_resolution_1080p">1080p</string>
+    <string name="recorder_fps">Tốc độ khung hình ghi hình</string>
+    <string name="recorder_fps_15">15 FPS</string>
+    <string name="recorder_fps_30">30 FPS</string>
+    <string name="recorder_fps_60">60 FPS</string>
+    <string name="recorder_bitrate">Bitrate video (Mbps)</string>
+    <string name="recorder_notification_recording">Đang ghi game</string>
+    <string name="recorder_action_start">Ghi</string>
+    <string name="recorder_action_stop">Dừng</string>
 </resources>
