@@ -281,7 +281,11 @@ private fun GameActionContent(
                 onClick = {
                     if (recording) {
                         GameRecorder.stop()
-                        onShowToast(androidText(R.string.recorder_stopped), Toast.LENGTH_SHORT)
+                        if (GameRecorder.capturedFrames() == 0) {
+                            onShowToast(androidText(R.string.recorder_error_start), Toast.LENGTH_LONG)
+                        } else {
+                            onShowToast(androidText(R.string.recorder_stopped), Toast.LENGTH_SHORT)
+                        }
                     } else {
                         val error = GameRecorder.start(context)
                         if (error != null) {

@@ -93,6 +93,7 @@ static atomic_bool g_worker_running = false;
 static atomic_bool g_worker_stop = false;
 
 static int64_t g_last_frame_ns = 0;
+static atomic_int g_captured_frames = 0;
 
 static int64_t monotonic_wall_ns(void) {
     struct timeval tv;
@@ -384,6 +385,7 @@ void recorder_maybe_capture(void) {
     pthread_mutex_unlock(&g_queue_lock);
 
     g_last_frame_ns = now;
+    atomic_fetch_add(&g_captured_frames, 1);
     pthread_mutex_unlock(&g_lock);
 }
 
@@ -420,6 +422,13 @@ Java_com_arata_kitsunelabs_launcher_recorder_RecorderBridge_nativeConfigure(
     atomic_store(&g_max_dimension, max_dimension >= 0 ? max_dimension : 0);
     atomic_store(&g_fps, clamp_int(fps, 1, 60));
     g_last_frame_ns = 0;
+    atomic_store(&g_captured_frames, 0);
+    /* Vulkan レンダラには読める GLES フレームバッファが無い。ここで弾く。 */
+    if (pojav_environ != NULL && pojav_environ->config_renderer == RENDERER_VULKAN) {
+        recorder_set_error(RECORDER_ERR_UNSUPPORTED_RENDERER);
+        pthread_mutex_unlock(&g_lock);
+        return JNI_FALSE;
+    }
     /* ゲーム再起動でレンダラが変わることがあるから GL シンボルは結び直す。 */
     g_gl_functions_resolved_for = -1;
     g_recorder_display = NULL;
@@ -481,4 +490,12 @@ Java_com_arata_kitsunelabs_launcher_recorder_RecorderBridge_nativeGetLastFrameSi
     jint result = ((jint)g_out_width << 16) | ((jint)g_out_height & 0xffff);
     pthread_mutex_unlock(&g_lock);
     return result;
+}
+
+
+/* デバッグ用。これまでにキューへ積んだフレーム数。 */
+JNIEXPORT jint JNICALL
+Java_com_arata_kitsunelabs_launcher_recorder_RecorderBridge_nativeGetCapturedFrames(
+        JNIEnv *env, jclass clazz) {
+    return atomic_load(&g_captured_frames);
 }

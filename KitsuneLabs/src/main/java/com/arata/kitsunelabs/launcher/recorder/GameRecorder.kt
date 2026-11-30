@@ -50,6 +50,9 @@ object GameRecorder {
     private var baseWallNs = 0L
     private var appContext: Context? = null
 
+    /* キューに積めたフレーム数。フレームが全然来ないときの切り分け用。 */
+    fun capturedFrames(): Int = RecorderBridge.nativeGetCapturedFrames()
+
     /* 成功したら null、失敗したらユーザーに見せるエラーメッセージを返す。 */
     fun start(context: Context): String? {
         // [lock] を持ったまま native を呼ばないで。変換スレッドが native のロックを
@@ -83,6 +86,12 @@ object GameRecorder {
         // まずキャプチャを止めてからエンコーダーを壊す。ロック順を逆にすると
         // 絶対デッドロックするからな。
         RecorderBridge.nativeSetRecording(false)
+        val captured = capturedFrames()
+        if (captured == 0) {
+            Logger.error(TAG, "No frames were captured. Check the active renderer.")
+        } else {
+            Logger.info(TAG, "Captured frames: $captured")
+        }
 
         var finishedFile: File? = null
         var context: Context? = null

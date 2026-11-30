@@ -30,6 +30,9 @@ public final class RecorderBridge {
     /* 直近フレームのサイズを「幅 << 16 | 高さ」で返す。 */
     public static native int nativeGetLastFrameSize();
 
+    /* キューに積んだフレーム数。デバッグ用。 */
+    public static native int nativeGetCapturedFrames();
+
     /** native（libpojavexec）から描画スレッドで呼ばれる。 */
     public static void onFrame(byte[] nv12, int width, int height, long timestampNs) {
         GameRecorder.INSTANCE.onFrame(nv12, width, height, timestampNs);
