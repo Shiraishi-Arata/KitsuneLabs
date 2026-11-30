@@ -12,9 +12,7 @@ import android.provider.MediaStore
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
@@ -31,7 +29,6 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -66,7 +63,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.FileProvider
@@ -78,14 +74,19 @@ import com.arata.kitsunelabs.launcher.BuildKeys
 import com.arata.kitsunelabs.launcher.R
 import com.arata.kitsunelabs.launcher.game.version.installed.Version
 import com.arata.kitsunelabs.launcher.game.version.installed.VersionFolders
+import com.arata.kitsunelabs.launcher.setting.MiscSettings
 import com.arata.kitsunelabs.launcher.ui.androidText
 import com.arata.kitsunelabs.launcher.ui.base.BaseScreen
 import com.arata.kitsunelabs.launcher.ui.components.CardTitleLayout
 import com.arata.kitsunelabs.launcher.ui.components.EdgeDirection
+import com.arata.kitsunelabs.launcher.ui.components.PullToRefreshLayout
 import com.arata.kitsunelabs.launcher.ui.components.ScalingLabel
 import com.arata.kitsunelabs.launcher.ui.components.SimpleAlertDialog
 import com.arata.kitsunelabs.launcher.ui.components.SimpleTextInputField
+import com.arata.kitsunelabs.launcher.ui.components.animated
 import com.arata.kitsunelabs.launcher.ui.components.fadeEdge
+import com.arata.kitsunelabs.launcher.ui.components.marquee
+import com.arata.kitsunelabs.launcher.ui.components.rememberAnimatedContext
 import com.arata.kitsunelabs.launcher.ui.screens.NestedNavKey
 import com.arata.kitsunelabs.launcher.ui.screens.NormalNavKey
 import com.arata.kitsunelabs.launcher.ui.screens.TitledNavKey
@@ -98,7 +99,6 @@ import com.arata.kitsunelabs.launcher.ui.screens.content.versions.layouts.Versio
 import com.arata.kitsunelabs.launcher.ui.theme.itemColor
 import com.arata.kitsunelabs.launcher.ui.theme.onItemColor
 import com.arata.kitsunelabs.launcher.utils.animation.getAnimateTween
-import com.arata.kitsunelabs.launcher.utils.animation.swapAnimateDpAsState
 import com.arata.kitsunelabs.launcher.utils.logging.Logger
 import com.arata.kitsunelabs.launcher.utils.string.getMessageOrToString
 import com.arata.kitsunelabs.launcher.viewmodel.ErrorViewModel
@@ -110,6 +110,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -148,10 +149,6 @@ class ScreenshotsManageViewModel @Inject constructor(
     var allScreenshots by mutableStateOf<List<ScreenshotInfo>>(emptyList())
         private set
     var filteredScreenshots by mutableStateOf<List<ScreenshotInfo>?>(null)
-        private set
-    var sortByEnum by mutableStateOf(SortByEnum.Name)
-        private set
-    var isAscending by mutableStateOf(false)
         private set
     var listState by mutableStateOf<LoadingState>(LoadingState.None)
         private set
@@ -351,12 +348,13 @@ class ScreenshotsManageViewModel @Inject constructor(
     }
 
     fun updateSortBy(sortByEnum: SortByEnum) {
-        this.sortByEnum = sortByEnum
+        MiscSettings.screenshotsSortBy.save(sortByEnum)
         applyFilterAndSort()
     }
 
     fun updateSortOrder() {
-        this.isAscending = !this.isAscending
+        val ascending = MiscSettings.screenshotsSortAscending
+        ascending.save(!ascending.flow.value)
         applyFilterAndSort()
     }
 
@@ -364,21 +362,29 @@ class ScreenshotsManageViewModel @Inject constructor(
         SortByEnum.Name, SortByEnum.FileModifiedTime
     )
 
+    private var filterJob: Job? = null
+
     private fun applyFilterAndSort() {
-        filteredScreenshots = allScreenshots
-            .takeIf { it.isNotEmpty() }
-            ?.filter { info ->
-                if (filter.filterName.isBlank()) true
-                else info.name.contains(filter.filterName, ignoreCase = true)
-            }
-            ?.sortedWith { o1, o2 ->
-                val value = when (sortByEnum) {
-                    SortByEnum.Name -> o1.name.compareTo(o2.name)
-                    SortByEnum.FileModifiedTime -> o1.lastModified.compareTo(o2.lastModified)
-                    else -> error("This sorting method is not supported: $sortByEnum")
+        filterJob?.cancel()
+        filterJob = viewModelScope.launch(Dispatchers.Default) {
+            val sortByEnum = MiscSettings.screenshotsSortBy.flow.value
+            val isAscending = MiscSettings.screenshotsSortAscending.flow.value
+            val result = allScreenshots
+                .takeIf { it.isNotEmpty() }
+                ?.filter { info ->
+                    filter.filterName.isBlank() || info.name.contains(filter.filterName, ignoreCase = true)
                 }
-                if (isAscending) value else -value
-            }
+                ?.sortedWith { o1, o2 ->
+                    val value = when (sortByEnum) {
+                        SortByEnum.Name -> o1.name.compareTo(o2.name)
+                        SortByEnum.FileModifiedTime -> o1.lastModified.compareTo(o2.lastModified)
+                        else -> error("This sorting method is not supported: $sortByEnum")
+                    }
+                    if (isAscending) value else -value
+                }
+            if (!isActive) return@launch
+            filteredScreenshots = result
+        }
     }
 
     override fun onCleared() {
@@ -453,78 +459,82 @@ fun ScreenshotsManagerScreen(
             }
         )
 
-        val yOffset by swapAnimateDpAsState(
-            targetValue = (-40).dp,
-            swapIn = isVisible
-        )
+        val ctx = rememberAnimatedContext(isVisible = isVisible)
 
         VersionChunkBackground(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(all = 12.dp)
-                .offset { IntOffset(x = 0, y = yOffset.roundToPx()) },
+                .animated(ctx),
             paddingValues = PaddingValues()
         ) {
-            when (viewModel.listState) {
-                is LoadingState.None -> {
-                    Box(modifier = Modifier.fillMaxSize()) {
-                        Column(modifier = Modifier.fillMaxSize()) {
-                            ScreenshotHeader(
-                                modifier = Modifier.fillMaxWidth(),
-                                filter = viewModel.filter,
-                                changeFilter = { viewModel.updateFilter(it) },
-                                supportedSortByEnums = viewModel.supportedSortByEnums,
-                                sortByEnum = viewModel.sortByEnum,
-                                onSortByChanged = { viewModel.updateSortBy(it) },
-                                isAscending = viewModel.isAscending,
-                                onToggleSortOrder = { viewModel.updateSortOrder() },
-                                onDeleteAll = { viewModel.requestDeleteSelected() },
-                                isFilesSelected = viewModel.selectedShots.isNotEmpty(),
-                                onSelectAll = { viewModel.selectAllFiles() },
-                                onClearFilesSelected = { viewModel.clearSelected() },
-                                onRefresh = { viewModel.refresh() }
-                            )
+            Box(modifier = Modifier.fillMaxSize()) {
+                Column(modifier = Modifier.fillMaxSize()) {
+                    ScreenshotHeader(
+                        modifier = Modifier.fillMaxWidth(),
+                        filter = viewModel.filter,
+                        changeFilter = { viewModel.updateFilter(it) },
+                        supportedSortByEnums = viewModel.supportedSortByEnums,
+                        sortByEnum = MiscSettings.screenshotsSortBy.state,
+                        onSortByChanged = { viewModel.updateSortBy(it) },
+                        isAscending = MiscSettings.screenshotsSortAscending.state,
+                        onToggleSortOrder = { viewModel.updateSortOrder() },
+                        onDeleteAll = { viewModel.requestDeleteSelected() },
+                        isFilesSelected = viewModel.selectedShots.isNotEmpty(),
+                        onSelectAll = { viewModel.selectAllFiles() },
+                        onClearFilesSelected = { viewModel.clearSelected() },
+                        onRefresh = { viewModel.refresh() },
+                        enabled = viewModel.listState is LoadingState.None,
+                    )
 
-                            ScreenshotGrid(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .weight(1f),
-                                list = viewModel.filteredScreenshots,
-                                selected = viewModel.selectedShots,
-                                removeFromSelected = { viewModel.selectedShots.remove(it) },
-                                addToSelected = { viewModel.selectedShots.add(it) }
-                            )
-                        }
-
-                        //导出图片悬浮按钮
-                        if (viewModel.allScreenshots.isNotEmpty()) {
-                            FloatingActionButton(
-                                onClick = {
-                                    if (viewModel.listState != LoadingState.Loading) {
-                                        viewModel.exportOperation = ExportOperation.Ask
-                                    }
-                                },
-                                modifier = Modifier
-                                    .align(Alignment.BottomEnd)
-                                    .padding(16.dp),
-                                containerColor = MaterialTheme.colorScheme.primary,
-                                contentColor = MaterialTheme.colorScheme.onPrimary
-                            ) {
-                                Icon(
-                                    painter = painterResource(R.drawable.ic_file_export_outlined),
-                                    contentDescription = stringResource(R.string.screenshots_manage_export)
+                    PullToRefreshLayout(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f),
+                        isRefreshing = false,
+                        enabled = viewModel.listState !is LoadingState.Loading,
+                        onRefresh = viewModel::refresh,
+                    ) {
+                        when (viewModel.listState) {
+                            is LoadingState.None -> {
+                                ScreenshotGrid(
+                                    modifier = Modifier.fillMaxSize(),
+                                    list = viewModel.filteredScreenshots,
+                                    selected = viewModel.selectedShots,
+                                    removeFromSelected = { viewModel.selectedShots.remove(it) },
+                                    addToSelected = { viewModel.selectedShots.add(it) }
                                 )
+                            }
+                            is LoadingState.Loading -> {
+                                Box(
+                                    modifier = Modifier.fillMaxSize(),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    LoadingIndicator()
+                                }
                             }
                         }
                     }
                 }
 
-                is LoadingState.Loading -> {
-                    Box(
-                        Modifier.fillMaxSize(),
-                        contentAlignment = Alignment.Center
+                //导出图片悬浮按钮
+                if (viewModel.allScreenshots.isNotEmpty()) {
+                    FloatingActionButton(
+                        onClick = {
+                            if (viewModel.listState != LoadingState.Loading) {
+                                viewModel.exportOperation = ExportOperation.Ask
+                            }
+                        },
+                        modifier = Modifier
+                            .align(Alignment.BottomEnd)
+                            .padding(16.dp),
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary,
                     ) {
-                        LoadingIndicator()
+                        Icon(
+                            painter = painterResource(R.drawable.ic_file_export_outlined),
+                            contentDescription = stringResource(R.string.screenshots_manage_export)
+                        )
                     }
                 }
             }
@@ -583,7 +593,8 @@ private fun ScreenshotHeader(
     onClearFilesSelected: () -> Unit,
     onRefresh: () -> Unit,
     inputFieldColor: Color = itemColor(),
-    inputFieldContentColor: Color = onItemColor()
+    inputFieldContentColor: Color = onItemColor(),
+    enabled: Boolean = true,
 ) {
     CardTitleLayout(modifier = modifier) {
         BoxWithConstraints(
@@ -595,7 +606,10 @@ private fun ScreenshotHeader(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box {
                     var expanded by remember { mutableStateOf(false) }
-                    IconButton(onClick = { expanded = !expanded }) {
+                    IconButton(
+                        onClick = { expanded = !expanded },
+                        enabled = enabled,
+                    ) {
                         Icon(
                             painter = painterResource(R.drawable.ic_sort),
                             contentDescription = stringResource(R.string.sort_by)
@@ -608,7 +622,8 @@ private fun ScreenshotHeader(
                         currentEnum = sortByEnum,
                         onEnumChanged = onSortByChanged,
                         isAscending = isAscending,
-                        onToggleSortOrder = onToggleSortOrder
+                        onToggleSortOrder = onToggleSortOrder,
+                        enabled = enabled,
                     )
                 }
 
@@ -626,7 +641,8 @@ private fun ScreenshotHeader(
                     },
                     color = inputFieldColor,
                     contentColor = inputFieldContentColor,
-                    singleLine = true
+                    singleLine = true,
+                    enabled = enabled,
                 )
 
                 val scrollState = rememberScrollState()
@@ -645,19 +661,28 @@ private fun ScreenshotHeader(
                             .horizontalScroll(scrollState),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        IconButton(onClick = onDeleteAll) {
+                        IconButton(
+                            onClick = onDeleteAll,
+                            enabled = enabled,
+                        ) {
                             Icon(
                                 painterResource(R.drawable.ic_delete_outlined),
                                 contentDescription = null
                             )
                         }
-                        IconButton(onClick = onSelectAll) {
+                        IconButton(
+                            onClick = onSelectAll,
+                            enabled = enabled,
+                        ) {
                             Icon(
                                 painterResource(R.drawable.ic_select_all),
                                 contentDescription = null
                             )
                         }
-                        IconButton(onClick = { if (isFilesSelected) onClearFilesSelected() }) {
+                        IconButton(
+                            onClick = { if (isFilesSelected) onClearFilesSelected() },
+                            enabled = enabled,
+                        ) {
                             Icon(painterResource(R.drawable.ic_deselect), contentDescription = null)
                         }
                         Spacer(modifier = Modifier.width(6.dp))
@@ -671,7 +696,10 @@ private fun ScreenshotHeader(
                     }
                 }
 
-                IconButton(onClick = onRefresh) {
+                IconButton(
+                    onClick = onRefresh,
+                    enabled = enabled,
+                ) {
                     Icon(
                         painter = painterResource(R.drawable.ic_refresh),
                         contentDescription = stringResource(R.string.generic_refresh)
@@ -752,7 +780,6 @@ private fun ScreenshotGrid(
     }
 }
 
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun ScreenshotItemLayout(
     modifier: Modifier = Modifier,
@@ -814,7 +841,7 @@ private fun ScreenshotItemLayout(
                     .padding(horizontal = 8.dp, vertical = 6.dp)
             ) {
                 MinecraftColorTextNormal(
-                    modifier = Modifier.basicMarquee(iterations = Int.MAX_VALUE),
+                    modifier = Modifier.marquee(),
                     inputText = info.name,
                     style = MaterialTheme.typography.labelMedium.copy(color = Color.White),
                     maxLines = 1

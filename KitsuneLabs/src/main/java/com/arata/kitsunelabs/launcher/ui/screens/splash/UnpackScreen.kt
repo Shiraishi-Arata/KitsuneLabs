@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -25,27 +24,24 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.nonInteractiveScrollbar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.arata.kitsunelabs.launcher.R
 import com.arata.kitsunelabs.launcher.components.InstallableItem
 import com.arata.kitsunelabs.launcher.ui.base.BaseScreen
+import com.arata.kitsunelabs.launcher.ui.components.AnimatedDirection
 import com.arata.kitsunelabs.launcher.ui.components.BackgroundCard
 import com.arata.kitsunelabs.launcher.ui.components.MarqueeText
 import com.arata.kitsunelabs.launcher.ui.components.ScalingActionButton
-import com.arata.kitsunelabs.launcher.ui.screens.NormalNavKey
+import com.arata.kitsunelabs.launcher.ui.components.animated
+import com.arata.kitsunelabs.launcher.ui.components.rememberAnimatedContext
 import com.arata.kitsunelabs.launcher.ui.theme.itemColor
 import com.arata.kitsunelabs.launcher.ui.theme.onItemColor
 import com.arata.kitsunelabs.launcher.utils.animation.getAnimateTween
-import com.arata.kitsunelabs.launcher.utils.animation.swapAnimateDpAsState
 import com.arata.kitsunelabs.launcher.viewmodel.SplashBackStackViewModel
 
 @Composable
@@ -55,28 +51,30 @@ fun UnpackScreen(
     onAgreeClick: () -> Unit = {}
 ) {
     BaseScreen(
-        screenKey = NormalNavKey.UnpackDeps,
+        screenKey = SplashOperation.Unpacking,
         currentKey = screenViewModel.splashScreen.currentKey
     ) { isVisible ->
         Row(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
+                .padding(all = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             UnpackTaskList(
-                isVisible = isVisible,
-                items = items,
                 modifier = Modifier
                     .weight(7f)
-                    .fillMaxHeight()
+                    .fillMaxHeight(),
+                isVisible = isVisible,
+                items = items,
+
             )
 
             ActionMenu(
-                isVisible = isVisible,
                 modifier = Modifier
                     .weight(3f)
                     .fillMaxHeight(),
+                isVisible = isVisible,
+                items = items,
                 onAgreeClick = onAgreeClick
             )
         }
@@ -86,19 +84,19 @@ fun UnpackScreen(
 @Composable
 private fun ActionMenu(
     isVisible: Boolean,
+    items: List<InstallableItem>,
     modifier: Modifier = Modifier,
     onAgreeClick: () -> Unit = {}
 ) {
-    var installing by remember { mutableStateOf(false) }
-
-    val xOffset by swapAnimateDpAsState(
-        targetValue = 40.dp,
-        swapIn = isVisible,
-        isHorizontal = true
-    )
+    val states = items.map { item ->
+        item.state.collectAsStateWithLifecycle().value
+    }
+    val installing = states.any { it == InstallableItem.State.RUNNING }
+    val hasFailed = states.any { it == InstallableItem.State.FAILED }
+    val ctx = rememberAnimatedContext(isVisible = isVisible)
 
     Column(
-        modifier = modifier.offset { IntOffset(x = xOffset.roundToPx(), y = 0) },
+        modifier = modifier.animated(ctx, from = AnimatedDirection.Right),
     ) {
         Column(
             modifier = Modifier
@@ -117,14 +115,19 @@ private fun ActionMenu(
         }
 
         ScalingActionButton(
-            enabled = !installing,
+            enabled = !installing && states.any {
+                it == InstallableItem.State.NOT_STARTED ||
+                it == InstallableItem.State.PENDING ||
+                it == InstallableItem.State.FAILED
+            },
             modifier = Modifier.fillMaxWidth(),
-            onClick = {
-                installing = true
-                onAgreeClick()
-            }
+            onClick = onAgreeClick
         ) {
-            MarqueeText(text = stringResource(R.string.splash_screen_agree))
+            MarqueeText(
+                text = stringResource(
+                    if (hasFailed) R.string.generic_retry else R.string.splash_screen_agree
+                )
+            )
         }
     }
 }
@@ -135,13 +138,10 @@ private fun UnpackTaskList(
     items: List<InstallableItem>,
     modifier: Modifier = Modifier,
 ) {
-    val yOffset by swapAnimateDpAsState(
-        targetValue = (-40).dp,
-        swapIn = isVisible
-    )
+    val ctx = rememberAnimatedContext(isVisible = isVisible)
 
     BackgroundCard(
-        modifier = modifier.offset { IntOffset(x = 0, y = yOffset.roundToPx()) },
+        modifier = modifier.animated(ctx),
         influencedByBackground = false,
         shape = MaterialTheme.shapes.extraLarge
     ) {
@@ -197,7 +197,7 @@ private fun TaskItem(
                         style = MaterialTheme.typography.labelSmall
                     )
                 }
-                if (state == InstallableItem.State.RUNNING) {
+                if (state == InstallableItem.State.RUNNING || state == InstallableItem.State.FAILED) {
                     message?.let { taskMessage ->
                         Text(
                             text = taskMessage,
@@ -237,6 +237,13 @@ private fun TaskItem(
                     Icon(
                         modifier = iconModifier,
                         painter = painterResource(R.drawable.ic_check),
+                        contentDescription = null
+                    )
+                }
+                InstallableItem.State.FAILED -> {
+                    Icon(
+                        modifier = iconModifier,
+                        painter = painterResource(R.drawable.ic_warning_filled),
                         contentDescription = null
                     )
                 }

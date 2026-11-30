@@ -55,7 +55,7 @@ import com.arata.kitsunelabs.launcher.R
 import com.arata.kitsunelabs.launcher.bridge.ZLBridgeStates
 import com.arata.kitsunelabs.launcher.game.keycodes.mapToKeycode
 import com.arata.kitsunelabs.launcher.game.launch.MCOptions
-import com.arata.kitsunelabs.launcher.setting.AllSettings
+import com.arata.kitsunelabs.launcher.setting.GameUiSettings
 import com.arata.kitsunelabs.launcher.utils.rememberGameRenderSize
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
@@ -194,12 +194,12 @@ fun BoxScope.MinecraftHotbar(
                         slotCount = hotbarList.size,
                         hotbarSize = hotbarSize,
                         density = density,
-                        longClickDelay = AllSettings.hotbarLongClickDelay.state.toLong(),
+                        longClickDelay = GameUiSettings.hotbarLongClickDelay.state.toLong(),
                         onClick = { index ->
                             val keycode = calculateSlotKeycode(index)
                             sendKeycode(keycode)
                         },
-                        enableDoubleClick = AllSettings.hotbarDoubleClick.state,
+                        enableDoubleClick = GameUiSettings.hotbarDoubleClick.state,
                         onDoubleClick = {
                             //发送切换副手按键键值
                             val swapKeycode = getKeycode(
@@ -209,7 +209,7 @@ fun BoxScope.MinecraftHotbar(
                             )
                             sendKeycode(swapKeycode)
                         },
-                        enableLongClick = AllSettings.hotbarLongClick.state,
+                        enableLongClick = GameUiSettings.hotbarLongClick.state,
                         onLongClick = {
                             //发送丢弃按键键值
                             val dropKeycode = getKeycode(

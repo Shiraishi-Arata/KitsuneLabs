@@ -30,11 +30,11 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.arata.kitsunelabs.ui.layercontroller.data.VisibilityType
 import com.arata.kitsunelabs.ui.layercontroller.observable.ObservableControlLayer
 import com.arata.kitsunelabs.launcher.R
+import com.arata.kitsunelabs.launcher.ui.components.AppDialog
 import com.arata.kitsunelabs.launcher.ui.components.ImePanContainer
 import com.arata.kitsunelabs.launcher.ui.components.MarqueeText
 import com.arata.kitsunelabs.launcher.ui.components.OwnOutlinedTextField
@@ -58,7 +58,7 @@ fun EditControlLayerDialog(
     onCopy: () -> Unit,
     onHideChange: (Boolean) -> Unit,
 ) {
-    Dialog(
+    AppDialog(
         onDismissRequest = onDismissRequest,
         properties = DialogProperties(
             dismissOnClickOutside = false,

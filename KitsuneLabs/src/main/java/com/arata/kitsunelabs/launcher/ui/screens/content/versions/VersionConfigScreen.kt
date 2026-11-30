@@ -4,34 +4,43 @@ import android.os.Build
 import android.os.Vibrator
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.core.content.getSystemService
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.arata.kitsunelabs.launcher.R
 import com.arata.kitsunelabs.launcher.game.control.ControlManager
 import com.arata.kitsunelabs.launcher.game.multirt.RuntimesManager
+import com.arata.kitsunelabs.launcher.game.plugin.Plugin
 import com.arata.kitsunelabs.launcher.game.plugin.driver.DriverPluginManager
+import com.arata.kitsunelabs.launcher.game.renderer.ConfigurableRenderer
+import com.arata.kitsunelabs.launcher.game.renderer.LoadedRenderer
 import com.arata.kitsunelabs.launcher.game.renderer.Renderers
+import com.arata.kitsunelabs.launcher.game.renderer.config.RendererConfigChanges
+import com.arata.kitsunelabs.launcher.game.renderer.loadRenderer
 import com.arata.kitsunelabs.launcher.game.support.touch_controller.VibrationHandler
 import com.arata.kitsunelabs.launcher.game.version.installed.GraphicsApi
+import com.arata.kitsunelabs.launcher.game.version.installed.SettingState
 import com.arata.kitsunelabs.launcher.game.version.installed.Version
 import com.arata.kitsunelabs.launcher.game.version.installed.VersionConfig
-import com.arata.kitsunelabs.launcher.setting.AllSettings
+import com.arata.kitsunelabs.launcher.setting.GameSettings
+import com.arata.kitsunelabs.launcher.setting.RendererSettings
 import com.arata.kitsunelabs.launcher.setting.unit.floatRange
 import com.arata.kitsunelabs.launcher.setting.unit.getOrMin
 import com.arata.kitsunelabs.launcher.ui.AndroidStringText
@@ -39,6 +48,7 @@ import com.arata.kitsunelabs.launcher.ui.androidText
 import com.arata.kitsunelabs.launcher.ui.base.BaseScreen
 import com.arata.kitsunelabs.launcher.ui.components.AnimatedColumn
 import com.arata.kitsunelabs.launcher.ui.components.IDItem
+import com.arata.kitsunelabs.launcher.ui.components.animated
 import com.arata.kitsunelabs.launcher.ui.components.verticalScrollWithBar
 import com.arata.kitsunelabs.launcher.ui.screens.NestedNavKey
 import com.arata.kitsunelabs.launcher.ui.screens.NormalNavKey
@@ -47,6 +57,7 @@ import com.arata.kitsunelabs.launcher.ui.screens.content.elements.MemoryPreview
 import com.arata.kitsunelabs.launcher.ui.screens.content.elements.MicrophoneCheckOperation
 import com.arata.kitsunelabs.launcher.ui.screens.content.elements.MicrophoneCheckState
 import com.arata.kitsunelabs.launcher.ui.screens.content.settings.DriverSummaryLayout
+import com.arata.kitsunelabs.launcher.ui.screens.content.settings.RendererConfigDialog
 import com.arata.kitsunelabs.launcher.ui.screens.content.settings.RendererSummaryLayout
 import com.arata.kitsunelabs.launcher.ui.screens.content.settings.layouts.CardPosition
 import com.arata.kitsunelabs.launcher.ui.screens.content.settings.layouts.EnumSettingsCard
@@ -56,14 +67,25 @@ import com.arata.kitsunelabs.launcher.ui.screens.content.settings.layouts.Settin
 import com.arata.kitsunelabs.launcher.ui.screens.content.settings.layouts.SettingsCardColumn
 import com.arata.kitsunelabs.launcher.ui.screens.content.settings.layouts.SimpleIDListCard
 import com.arata.kitsunelabs.launcher.ui.screens.content.settings.layouts.TextInputSettingsCard
+import com.arata.kitsunelabs.launcher.ui.screens.content.versions.elements.StatefulVersionConfig
 import com.arata.kitsunelabs.launcher.ui.screens.content.versions.layouts.StatefulDropdownMenuFollowGlobal
 import com.arata.kitsunelabs.launcher.ui.screens.content.versions.layouts.ToggleableIntSliderSettingsCard
+import com.arata.kitsunelabs.launcher.utils.device.checkVulkanSupport
 import com.arata.kitsunelabs.launcher.utils.logging.Logger
 import com.arata.kitsunelabs.launcher.utils.platform.getMaxMemoryForSettings
 import com.arata.kitsunelabs.launcher.utils.string.getMessageOrToString
+import com.arata.kitsunelabs.launcher.utils.string.isNotEmptyOrBlank
 import com.arata.kitsunelabs.launcher.viewmodel.ErrorViewModel
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 
 private const val TAG = "VersionConfigScreen"
+
+/** 页面退出后的配置保存作用域 */
+private val configSaveScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
 @Composable
 fun VersionConfigScreen(
@@ -87,6 +109,17 @@ fun VersionConfigScreen(
         Triple(NormalNavKey.Versions.Config, versionsScreenKey, false)
     ) { isVisible ->
         val config = version.getVersionConfig()
+        val stateful = remember(version) { StatefulVersionConfig(config) }
+
+        DisposableEffect(version) {
+            onDispose {
+                if (stateful.isModified()) {
+                    // 页面退出时统一进行保存
+                    stateful.packInto(config)
+                    saveConfigAsync(config, submitError)
+                }
+            }
+        }
 
         AnimatedColumn(
             modifier = Modifier
@@ -94,38 +127,35 @@ fun VersionConfigScreen(
                 .verticalScrollWithBar(state = rememberScrollState())
                 .padding(all = 12.dp),
             isVisible = isVisible
-        ) { scope ->
-            AnimatedItem(scope) { yOffset ->
+        ) {
+            AnimatedItem { ctx ->
                 VersionConfigs(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .offset { IntOffset(x = 0, y = yOffset.roundToPx()) },
-                    config = config,
-                    submitError = submitError
+                        .animated(ctx),
+                    stateful = stateful,
                 )
             }
 
-            AnimatedItem(scope) { yOffset ->
+            AnimatedItem { ctx ->
                 GameConfigs(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .offset { IntOffset(x = 0, y = yOffset.roundToPx()) },
-                    config = config,
-                    submitError = submitError
+                        .animated(ctx),
+                    stateful = stateful,
                 )
             }
 
-            AnimatedItem(scope) { yOffset ->
+            AnimatedItem { ctx ->
                 SupportConfigs(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .offset { IntOffset(x = 0, y = yOffset.roundToPx()) },
-                    config = config,
+                        .animated(ctx),
+                    stateful = stateful,
                     onCheckVulkan = {
                         onCheckVulkan(version)
                     },
                     showToast = showToast,
-                    submitError = submitError
                 )
             }
         }
@@ -134,8 +164,7 @@ fun VersionConfigScreen(
 
 @Composable
 private fun VersionConfigs(
-    config: VersionConfig,
-    submitError: (ErrorViewModel.ThrowableMessage) -> Unit,
+    stateful: StatefulVersionConfig,
     modifier: Modifier = Modifier
 ) {
     SettingsCardColumn(
@@ -151,13 +180,8 @@ private fun VersionConfigs(
         StatefulDropdownMenuFollowGlobal(
             modifier = Modifier.fillMaxWidth(),
             position = CardPosition.Top,
-            currentValue = config.isolationType,
-            onValueChange = { type ->
-                if (config.isolationType != type) {
-                    config.isolationType = type
-                    config.saveOrShowError(submitError)
-                }
-            },
+            currentValue = stateful.isolationType,
+            onValueChange = { stateful.isolationType = it },
             title = stringResource(R.string.versions_config_isolation_title),
             summary = stringResource(R.string.versions_config_isolation_summary)
         )
@@ -165,39 +189,119 @@ private fun VersionConfigs(
         StatefulDropdownMenuFollowGlobal(
             modifier = Modifier.fillMaxWidth(),
             position = CardPosition.Middle,
-            currentValue = config.skipGameIntegrityCheck,
-            onValueChange = { type ->
-                if (config.skipGameIntegrityCheck != type) {
-                    config.skipGameIntegrityCheck = type
-                    config.saveOrShowError(submitError)
-                }
-            },
+            currentValue = stateful.skipGameIntegrityCheck,
+            onValueChange = { stateful.skipGameIntegrityCheck = it },
             title = stringResource(R.string.settings_game_skip_game_integrity_check_title),
             summary = stringResource(R.string.settings_game_skip_game_integrity_check_summary)
         )
 
         val renderers = Renderers.getRenderers()
         val renderersIdList = getIDList(renderers) { IDItem(it.getUniqueIdentifier(), it.getRendererName()) }
+        val effectiveRendererId = stateful.renderer.ifEmpty { RendererSettings.renderer.state }
+        val effectiveRenderer = remember(effectiveRendererId) {
+            renderers.find { it.getUniqueIdentifier() == effectiveRendererId }
+        }
+        val configurableRenderer = remember(stateful.renderer) {
+            if (stateful.renderer.isNotEmpty()) {
+                renderers.filterIsInstance<ConfigurableRenderer>()
+                    .find { it.getUniqueIdentifier() == stateful.renderer }
+                    ?.takeIf { it.configSpec.entries.isNotEmpty() }
+            } else null
+        }
+        var showConfigDialog by remember { mutableStateOf(false) }
+
+        //配置变更后重新解析各渲染器（含该版本的独立覆盖），支持版本区间随 SFPEW 兼容层等开关动态变化
+        val configRevision = RendererConfigChanges.revision
+        val loadedRenderers by produceState(
+            initialValue = emptyMap(),
+            key1 = configRevision,
+            key2 = stateful.versionPath
+        ) {
+            value = withContext(Dispatchers.IO) {
+                renderers.associateBy({ it.getUniqueIdentifier() }) { renderer ->
+                    loadRenderer(renderer, stateful.versionPath)
+                }
+            }
+        }
+
         ListSettingsCard(
             modifier = Modifier.fillMaxWidth(),
             position = CardPosition.Middle,
             items = renderersIdList,
-            currentId = config.renderer,
+            currentId = stateful.renderer,
             defaultId = "",
             title = stringResource(R.string.versions_config_renderer),
             getItemText = { it.title },
             getItemId = { it.id },
             getItemSummary = { item ->
-                renderers.find { it.getUniqueIdentifier() == item.id }?.let { renderer ->
+                loadedRenderers[item.id]?.let { renderer ->
                     RendererSummaryLayout(renderer)
                 }
             },
-            onValueChange = { item ->
-                if (config.renderer != item.id) {
-                    config.renderer = item.id
-                    config.saveOrShowError(submitError)
+            trailingIcon = {
+                // 设置跟随全局时不能独立修改
+                if (configurableRenderer != null) {
+                    IconButton(onClick = { showConfigDialog = true }) {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_settings_filled),
+                            contentDescription = stringResource(R.string.settings_renderer_config_title)
+                        )
+                    }
                 }
-            }
+            },
+            onValueChange = { stateful.renderer = it.id }
+        )
+
+        if (showConfigDialog && configurableRenderer != null) {
+            RendererConfigDialog(
+                renderer = configurableRenderer,
+                versionFolder = stateful.versionPath,
+                onDismissRequest = { showConfigDialog = false }
+            )
+        }
+
+        val sfpewPluginLayerEnabled = when (stateful.sfpewPluginLayer) {
+            SettingState.FOLLOW_GLOBAL -> RendererSettings.sfpewPluginLayer.state
+            SettingState.ENABLE -> true
+            SettingState.DISABLE -> false
+        }
+        StatefulDropdownMenuFollowGlobal(
+            modifier = Modifier.fillMaxWidth(),
+            position = CardPosition.Middle,
+            currentValue = stateful.sfpewPluginLayer,
+            enabled = effectiveRenderer is Plugin,
+            onValueChange = { stateful.sfpewPluginLayer = it },
+            title = stringResource(R.string.settings_renderer_sfpew_plugin_layer_title),
+            summary = stringResource(R.string.settings_renderer_sfpew_plugin_layer_summary)
+        )
+
+        StatefulDropdownMenuFollowGlobal(
+            modifier = Modifier.fillMaxWidth(),
+            position = CardPosition.Middle,
+            currentValue = stateful.sfpewRelaxedContext,
+            enabled = effectiveRenderer?.let { renderer ->
+                renderer.supportsSfpewByDefault() ||
+                // 如果是插件，需要看是否给插件启用了这个玩意
+                (renderer is Plugin && sfpewPluginLayerEnabled)
+            } == true,
+            onValueChange = { stateful.sfpewRelaxedContext = it },
+            title = stringResource(R.string.renderer_config_sfpew_relaxed_context_title),
+            summary = stringResource(R.string.renderer_config_sfpew_relaxed_context_desc)
+        )
+
+        val preferSystemDriver = when (stateful.zinkPreferSystemDriver) {
+            SettingState.FOLLOW_GLOBAL -> RendererSettings.zinkPreferSystemDriver.state
+            SettingState.ENABLE -> true
+            SettingState.DISABLE -> false
+        }
+        StatefulDropdownMenuFollowGlobal(
+            modifier = Modifier.fillMaxWidth(),
+            position = CardPosition.Middle,
+            currentValue = stateful.zinkPreferSystemDriver,
+            enabled = checkVulkanSupport(LocalContext.current.packageManager),
+            onValueChange = { stateful.zinkPreferSystemDriver = it },
+            title = stringResource(R.string.settings_renderer_vulkan_driver_system_title),
+            summary = stringResource(R.string.settings_renderer_vulkan_driver_system_summary)
         )
 
         val drivers = DriverPluginManager.getDriverList()
@@ -206,8 +310,9 @@ private fun VersionConfigs(
             modifier = Modifier.fillMaxWidth(),
             position = CardPosition.Middle,
             items = driversIdList,
-            currentId = config.driver,
+            currentId = stateful.driver,
             defaultId = "",
+            enabled = !preferSystemDriver,
             title = stringResource(R.string.versions_config_vulkan_driver),
             getItemText = { it.title },
             getItemId = { it.id },
@@ -216,12 +321,7 @@ private fun VersionConfigs(
                     DriverSummaryLayout(driver)
                 }
             },
-            onValueChange = { item ->
-                if (config.driver != item.id) {
-                    config.driver = item.id
-                    config.saveOrShowError(submitError)
-                }
-            }
+            onValueChange = { stateful.driver = it.id }
         )
 
         val graphicsApis = GraphicsApi.entries
@@ -239,47 +339,43 @@ private fun VersionConfigs(
             modifier = Modifier.fillMaxWidth(),
             position = CardPosition.Middle,
             items = graphicsApisList,
-            currentId = config.graphicsApi?.name ?: "",
+            currentId = stateful.graphicsApi?.name ?: "",
             defaultId = "",
             title = stringResource(R.string.settings_game_graphics_api_title),
             summary = stringResource(R.string.settings_game_graphics_api_summary),
             getItemText = { it.title },
             getItemId = { it.id },
             onValueChange = { item ->
-                if (config.graphicsApi?.name != item.id) {
-                    config.graphicsApi = GraphicsApi.entries.find { it.name == item.id }
-                    config.saveOrShowError(submitError)
-                }
+                stateful.graphicsApi = GraphicsApi.entries.find { it.name == item.id }
             }
         )
 
         val controls by ControlManager.dataList.collectAsStateWithLifecycle()
+        val unspecifiedName = stringResource(R.string.generic_unspecified)
         val controlsIdList = getIDList(controls.filter { it.isSupport }) {
-            IDItem(it.file.name, it.controlLayout.info.name.translate())
+            IDItem(
+                it.file.name,
+                it.controlLayout.info.name.translate()
+                    .takeIf { name -> name.isNotEmptyOrBlank() } ?: unspecifiedName
+            )
         }
         ListSettingsCard(
             modifier = Modifier.fillMaxWidth(),
             position = CardPosition.Bottom,
             items = controlsIdList,
-            currentId = config.control,
+            currentId = stateful.control,
             defaultId = "",
             title = stringResource(R.string.versions_config_control),
             getItemText = { it.title },
             getItemId = { it.id },
-            onValueChange = {
-                if (config.control != it.id) {
-                    config.control = it.id
-                    config.saveOrShowError(submitError)
-                }
-            }
+            onValueChange = { stateful.control = it.id }
         )
     }
 }
 
 @Composable
 private fun GameConfigs(
-    config: VersionConfig,
-    submitError: (ErrorViewModel.ThrowableMessage) -> Unit,
+    stateful: StatefulVersionConfig,
     modifier: Modifier = Modifier
 ) {
     SettingsCardColumn(
@@ -296,46 +392,33 @@ private fun GameConfigs(
             modifier = Modifier.fillMaxWidth(),
             position = CardPosition.Top,
             items = getIDList(RuntimesManager.getRuntimes().filter { it.isCompatible() }) { IDItem(it.name, it.name) },
-            currentId = config.javaRuntime,
+            currentId = stateful.javaRuntime,
             defaultId = "",
             title = stringResource(R.string.settings_game_java_runtime_title),
             summary = stringResource(R.string.versions_config_java_runtime_summary),
-            onValueChange = { item ->
-                if (config.javaRuntime != item.id) {
-                    config.javaRuntime = item.id
-                    config.saveOrShowError(submitError)
-                }
-            }
+            onValueChange = { stateful.javaRuntime = it.id }
         )
 
-        /**
-         * 临时已分配内存，用于UI状态更新
-         */
-        var ramAllocation by remember { mutableIntStateOf(config.ramAllocation) }
         ToggleableIntSliderSettingsCard(
             modifier = Modifier.fillMaxWidth(),
             position = CardPosition.Middle,
-            currentValue = config.ramAllocation,
-            valueRange = AllSettings.ramAllocation.floatRange.start..getMaxMemoryForSettings(LocalContext.current).toFloat(),
-            defaultValue = AllSettings.ramAllocation.getOrMin(),
+            currentValue = stateful.ramAllocation,
+            valueRange = GameSettings.ramAllocation.floatRange.start..getMaxMemoryForSettings(LocalContext.current).toFloat(),
+            defaultValue = GameSettings.ramAllocation.getOrMin(),
             title = stringResource(R.string.settings_game_java_memory_title),
             summary = stringResource(R.string.settings_game_java_memory_summary),
             suffix = "MB",
-            onValueChange = {
-                config.ramAllocation = it
-                ramAllocation = it
-            },
-            onValueChangeFinished = { config.saveOrShowError(submitError) },
+            onValueChange = { stateful.ramAllocation = it },
             previewContent = {
                 AnimatedVisibility(
                     modifier = Modifier.fillMaxWidth(),
-                    visible = ramAllocation >= 256
+                    visible = stateful.ramAllocation >= 256
                 ) {
                     MemoryPreview(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(start = 2.dp, end = 8.dp),
-                        preview = ramAllocation.takeIf { it >= 256 }?.toDouble(),
+                        preview = stateful.ramAllocation.takeIf { it >= 256 }?.toDouble(),
                         usedText = { usedMemory, totalMemory ->
                             stringResource(R.string.settings_game_java_memory_used_text, usedMemory.toInt(), totalMemory.toInt())
                         },
@@ -347,18 +430,11 @@ private fun GameConfigs(
             }
         )
 
-        var customInfo by remember { mutableStateOf(config.customInfo) }
         TextInputSettingsCard(
             modifier = Modifier.fillMaxWidth(),
             position = CardPosition.Middle,
-            value = customInfo,
-            onValueChange = { value ->
-                customInfo = value
-                if (config.customInfo != value) {
-                    config.customInfo = value
-                    config.saveOrShowError(submitError)
-                }
-            },
+            value = stateful.customInfo,
+            onValueChange = { stateful.customInfo = it },
             title = stringResource(R.string.settings_game_version_custom_info_title),
             summary = stringResource(R.string.settings_game_version_custom_info_summary),
             label = {
@@ -366,58 +442,37 @@ private fun GameConfigs(
             }
         )
 
-        var gameArgs by remember { mutableStateOf(config.gameArgs) }
         TextInputSettingsCard(
             modifier = Modifier.fillMaxWidth(),
             position = CardPosition.Middle,
-            value = gameArgs,
+            value = stateful.gameArgs,
             title = stringResource(R.string.versions_config_game_args_title),
             summary = stringResource(R.string.versions_config_game_args_summary),
-            onValueChange = { value ->
-                gameArgs = value
-                if (config.gameArgs != value) {
-                    config.gameArgs = value
-                    config.saveOrShowError(submitError)
-                }
-            },
+            onValueChange = { stateful.gameArgs = it },
             label = {
                 Text(text = stringResource(R.string.versions_config_disable_if_blank))
             }
         )
 
-        var jvmArgs by remember { mutableStateOf(config.jvmArgs) }
         TextInputSettingsCard(
             modifier = Modifier.fillMaxWidth(),
             position = CardPosition.Middle,
-            value = jvmArgs,
+            value = stateful.jvmArgs,
             title = stringResource(R.string.settings_game_jvm_args_title),
             summary = stringResource(R.string.settings_game_jvm_args_summary),
-            onValueChange = { value ->
-                jvmArgs = value
-                if (config.jvmArgs != value) {
-                    config.jvmArgs = value
-                    config.saveOrShowError(submitError)
-                }
-            },
+            onValueChange = { stateful.jvmArgs = it },
             label = {
                 Text(text = stringResource(R.string.versions_config_follow_global_if_blank))
             }
         )
 
-        var serverIp by remember { mutableStateOf(config.serverIp) }
         TextInputSettingsCard(
             modifier = Modifier.fillMaxWidth(),
             position = CardPosition.Bottom,
-            value = serverIp,
+            value = stateful.serverIp,
             title = stringResource(R.string.versions_config_auto_join_server_ip_title),
             summary = stringResource(R.string.versions_config_auto_join_server_ip_summary),
-            onValueChange = { value ->
-                serverIp = value
-                if (config.serverIp != value) {
-                    config.serverIp = value
-                    config.saveOrShowError(submitError)
-                }
-            },
+            onValueChange = { stateful.serverIp = it },
             label = {
                 Text(text = stringResource(R.string.versions_config_disable_if_blank))
             }
@@ -427,10 +482,9 @@ private fun GameConfigs(
 
 @Composable
 private fun SupportConfigs(
-    config: VersionConfig,
+    stateful: StatefulVersionConfig,
     onCheckVulkan: () -> Unit,
     showToast: (AndroidStringText) -> Unit,
-    submitError: (ErrorViewModel.ThrowableMessage) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -444,9 +498,7 @@ private fun SupportConfigs(
         )
 
         val vibrator = remember(context) { context.getSystemService<Vibrator>() }
-        var touchVibrateKind by remember { mutableStateOf(config.touchVibrateKind) }
-        val effectiveVibrateKind = touchVibrateKind ?: VibrationHandler.VibrateKind.default
-        var touchVibrateDuration by remember { mutableIntStateOf(config.touchVibrateDuration) }
+        val effectiveVibrateKind = stateful.touchVibrateKind ?: VibrationHandler.VibrateKind.default
         EnumSettingsCard(
             modifier = Modifier.fillMaxWidth(),
             position = CardPosition.Top,
@@ -455,11 +507,7 @@ private fun SupportConfigs(
             summary = stringResource(R.string.versions_config_vibrate_kind_summary),
             entries = VibrationHandler.VibrateKind.entries,
             getRadioEnable = { enum ->
-                if (enum == VibrationHandler.VibrateKind.ONE_SHOT) {
-                    true
-                } else {
-                    Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
-                }
+                enum == VibrationHandler.VibrateKind.ONE_SHOT || Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
             },
             getRadioText = { enum ->
                 when (enum) {
@@ -472,17 +520,13 @@ private fun SupportConfigs(
             },
             maxItemsInEachRow = 4,
             onRadioClick = { enum ->
-                touchVibrateKind = enum
+                stateful.touchVibrateKind = enum
                 vibrator?.let { vibrator ->
                     VibrationHandler.vibrate(
                         vibrator = vibrator,
-                        vibrateDuration = touchVibrateDuration,
-                        vibrateKind = touchVibrateKind,
+                        vibrateDuration = stateful.touchVibrateDuration,
+                        vibrateKind = stateful.touchVibrateKind,
                     )
-                }
-                if (config.touchVibrateKind != enum) {
-                    config.touchVibrateKind = enum
-                    config.saveOrShowError(submitError)
                 }
             }
         )
@@ -491,23 +535,19 @@ private fun SupportConfigs(
             IntSliderSettingsCard(
                 modifier = Modifier.fillMaxWidth(),
                 position = CardPosition.Middle,
-                value = touchVibrateDuration,
+                value = stateful.touchVibrateDuration,
                 title = stringResource(R.string.versions_config_vibrate_duration_title),
                 summary = stringResource(R.string.versions_config_vibrate_duration_summary),
                 valueRange = 80f..500f,
-                onValueChange = {
-                    touchVibrateDuration = it
-                    config.touchVibrateDuration = touchVibrateDuration
-                },
+                onValueChange = { stateful.touchVibrateDuration = it },
                 onValueChangeFinished = {
                     vibrator?.let { vibrator ->
                         VibrationHandler.vibrate(
                             vibrator = vibrator,
-                            vibrateDuration = touchVibrateDuration,
-                            vibrateKind = touchVibrateKind,
+                            vibrateDuration = stateful.touchVibrateDuration,
+                            vibrateKind = stateful.touchVibrateKind,
                         )
                     }
-                    config.saveOrShowError(submitError)
                 },
                 suffix = "ms",
                 fineTuningControl = true
@@ -550,18 +590,21 @@ private fun <E> getIDList(list: List<E>, toIDItem: (E) -> IDItem): List<IDItem> 
     }
 }
 
-private fun VersionConfig.saveOrShowError(
+private fun saveConfigAsync(
+    config: VersionConfig,
     submitError: (ErrorViewModel.ThrowableMessage) -> Unit
 ) {
-    runCatching {
-        saveWithThrowable()
-    }.onFailure { e ->
-        Logger.error(TAG, "Failed to save version config!", e)
-        submitError(
-            ErrorViewModel.ThrowableMessage(
-                title = androidText(R.string.versions_config_failed_to_save),
-                message = androidText(e.getMessageOrToString())
+    configSaveScope.launch {
+        runCatching {
+            config.saveWithThrowable()
+        }.onFailure { e ->
+            Logger.error(TAG, "Failed to save version config!", e)
+            submitError(
+                ErrorViewModel.ThrowableMessage(
+                    title = androidText(R.string.versions_config_failed_to_save),
+                    message = androidText(e.getMessageOrToString())
+                )
             )
-        )
+        }
     }
 }

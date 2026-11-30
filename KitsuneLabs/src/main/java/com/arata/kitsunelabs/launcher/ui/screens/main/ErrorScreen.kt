@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.safeContent
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialExpressiveTheme
@@ -41,7 +40,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.arata.kitsunelabs.launcher.BuildKeys
 import com.arata.kitsunelabs.launcher.R
-import com.arata.kitsunelabs.launcher.setting.AllSettings
+import com.arata.kitsunelabs.launcher.setting.LauncherSettings
 import com.arata.kitsunelabs.launcher.ui.activities.CrashType
 import com.arata.kitsunelabs.launcher.ui.components.BackgroundCard
 import com.arata.kitsunelabs.launcher.ui.components.MarqueeText
@@ -148,7 +147,7 @@ private fun ErrorScreenLandscape(
         modifier = Modifier.fillMaxSize(),
         containerColor = backgroundColor(),
         contentColor = onBackgroundColor(),
-        contentWindowInsets = if (AllSettings.launcherFullScreen.state) {
+        contentWindowInsets = if (LauncherSettings.launcherFullScreen.state) {
             WindowInsets()
         } else {
             WindowInsets.safeContent.only(WindowInsetsSides.Horizontal)
@@ -184,7 +183,6 @@ private fun ErrorScreenLandscape(
 /**
  * 崩溃页面（竖屏版本）
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ErrorScreenPortrait(
     crashType: CrashType,

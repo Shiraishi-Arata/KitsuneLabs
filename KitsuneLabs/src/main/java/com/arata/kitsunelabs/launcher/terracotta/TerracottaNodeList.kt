@@ -2,7 +2,7 @@ package com.arata.kitsunelabs.launcher.terracotta
 
 import com.google.gson.JsonParseException
 import com.arata.kitsunelabs.launcher.path.GLOBAL_CLIENT
-import com.arata.kitsunelabs.launcher.setting.AllSettings
+import com.arata.kitsunelabs.launcher.setting.MiscSettings
 import com.arata.kitsunelabs.launcher.utils.isChinaMainland
 import com.arata.kitsunelabs.launcher.utils.logging.Logger
 import com.arata.kitsunelabs.launcher.utils.network.safeBodyAsJson
@@ -52,9 +52,9 @@ suspend fun fetchNodes(): List<URI> {
     return fetchMutex.withLock {
         nodeList?.let { return it }
 
-        if (AllSettings.enableTerracottaNodes.getValue()) {
+        if (MiscSettings.enableTerracottaNodes.getValue()) {
             // 使用自定义的 EasyTier 服务器节点
-            val url = AllSettings.terracottaNodes.getValue()
+            val url = MiscSettings.terracottaNodes.getValue()
             if (url.isNotEmptyOrBlank()) {
                 val tempList = listOf(URI(url))
                 nodeList = tempList

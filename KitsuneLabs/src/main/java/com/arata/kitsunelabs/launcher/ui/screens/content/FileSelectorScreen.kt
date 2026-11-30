@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -23,6 +22,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -31,16 +31,18 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.navigation3.runtime.NavBackStack
 import com.arata.kitsunelabs.launcher.R
 import com.arata.kitsunelabs.launcher.ui.base.BaseScreen
+import com.arata.kitsunelabs.launcher.ui.components.AnimatedDirection
 import com.arata.kitsunelabs.launcher.ui.components.BackgroundCard
 import com.arata.kitsunelabs.launcher.ui.components.CardTitleLayout
 import com.arata.kitsunelabs.launcher.ui.components.MarqueeText
 import com.arata.kitsunelabs.launcher.ui.components.ScalingActionButton
 import com.arata.kitsunelabs.launcher.ui.components.ScalingLabel
+import com.arata.kitsunelabs.launcher.ui.components.animated
+import com.arata.kitsunelabs.launcher.ui.components.rememberAnimatedContext
 import com.arata.kitsunelabs.launcher.ui.screens.NormalNavKey
 import com.arata.kitsunelabs.launcher.ui.screens.TitledNavKey
 import com.arata.kitsunelabs.launcher.ui.screens.content.elements.BaseFileItem
@@ -49,7 +51,6 @@ import com.arata.kitsunelabs.launcher.ui.screens.navigateTo
 import com.arata.kitsunelabs.launcher.ui.theme.itemColor
 import com.arata.kitsunelabs.launcher.ui.theme.onItemColor
 import com.arata.kitsunelabs.launcher.utils.animation.getAnimateTween
-import com.arata.kitsunelabs.launcher.utils.animation.swapAnimateDpAsState
 import com.arata.kitsunelabs.launcher.utils.file.sortWithFileName
 import com.arata.kitsunelabs.launcher.viewmodel.ScreenBackStackViewModel
 import kotlinx.coroutines.Dispatchers
@@ -64,12 +65,14 @@ fun NavBackStack<TitledNavKey>.navigateToFileSelector(
     startPath: String,
     selectFile: Boolean,
     saveKey: TitledNavKey,
+    canSelect: ((path: String) -> Boolean)? = null,
     onSelected: (path: String) -> Unit
 ) = this.navigateTo(
     screenKey = NormalNavKey.FileSelector(
         startPath = startPath,
         selectFile = selectFile,
         saveKey = saveKey,
+        canSelect = canSelect,
         onSelected = onSelected
     ),
     useClassEquality = true
@@ -85,16 +88,15 @@ private sealed interface SelectorOperation {
 private fun SelectorOperation(
     operation: SelectorOperation,
     onChange: (SelectorOperation) -> Unit,
-    currentPath: String,
-    onCreatePath: (File) -> Unit,
+    onCreatePath: (name: String) -> Unit,
 ) {
     when (operation) {
         SelectorOperation.None -> {}
         SelectorOperation.CreateDir -> {
             CreateNewDirDialog(
                 onDismissRequest = { onChange(SelectorOperation.None) },
-                createDir = {
-                    onCreatePath(File(currentPath, it))
+                createDir = { name ->
+                    onCreatePath(name)
                 }
             )
         }
@@ -131,6 +133,7 @@ fun FileSelectorScreen(
     val scope = rememberCoroutineScope()
     val createDir = { dirName: String ->
         scope.launch(Dispatchers.IO) {
+            operation = SelectorOperation.None
             val newDir = File(currentPath, dirName)
             if (newDir.mkdirs()) {
                 withContext(Dispatchers.Main) {
@@ -140,12 +143,15 @@ fun FileSelectorScreen(
         }
     }
 
+    val selectEnabled by produceState(initialValue = false, currentPath) {
+        value = key.canSelect?.invoke(currentPath) ?: true
+    }
+
     SelectorOperation(
         operation = operation,
         onChange = { operation = it },
-        currentPath = currentPath,
-        onCreatePath = { newDir ->
-            createDir(newDir.name)
+        onCreatePath = { name ->
+            createDir(name)
         }
     )
 
@@ -162,6 +168,7 @@ fun FileSelectorScreen(
             LeftActionMenu(
                 isVisible = isVisible,
                 backEnabled = currentPath != key.startPath,
+                selectEnabled = selectEnabled,
                 backToParent = {
                     File(currentPath).parentFile?.let {
                         currentPath = it.absolutePath
@@ -199,20 +206,16 @@ fun FileSelectorScreen(
 private fun LeftActionMenu(
     isVisible: Boolean,
     backEnabled: Boolean,
+    selectEnabled: Boolean,
     backToParent: () -> Unit,
     selectDir: () -> Unit,
     createDir: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val surfaceXOffset by swapAnimateDpAsState(
-        targetValue = (-40).dp,
-        swapIn = isVisible,
-        isHorizontal = true
-    )
+    val ctx = rememberAnimatedContext(isVisible = isVisible)
 
     Column(
-        modifier = modifier
-            .offset { IntOffset(x = surfaceXOffset.roundToPx(), y = 0) },
+        modifier = modifier.animated(ctx, from = AnimatedDirection.Left),
         verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.Bottom),
     ) {
         ScalingActionButton(
@@ -229,6 +232,7 @@ private fun LeftActionMenu(
             MarqueeText(text = stringResource(R.string.files_create_dir))
         }
         ScalingActionButton(
+            enabled = selectEnabled,
             modifier = Modifier.fillMaxWidth(),
             onClick = selectDir
         ) {
@@ -265,14 +269,10 @@ private fun FilesLayout(
     selectFile: Boolean,
     modifier: Modifier = Modifier
 ) {
-    val surfaceXOffset by swapAnimateDpAsState(
-        targetValue = 40.dp,
-        swapIn = isVisible,
-        isHorizontal = true
-    )
+    val ctx = rememberAnimatedContext(isVisible = isVisible)
 
     BackgroundCard(
-        modifier = modifier.offset { IntOffset(x = surfaceXOffset.roundToPx(), y = 0) },
+        modifier = modifier.animated(ctx, from = AnimatedDirection.Right),
         shape = MaterialTheme.shapes.extraLarge
     ) {
         Column(modifier = Modifier.fillMaxSize()) {

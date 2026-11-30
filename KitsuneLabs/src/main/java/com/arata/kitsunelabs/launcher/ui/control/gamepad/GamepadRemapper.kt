@@ -5,7 +5,7 @@ import android.util.SparseArray
 import android.view.InputDevice
 import android.view.KeyEvent
 import android.view.MotionEvent
-import com.arata.kitsunelabs.launcher.setting.AllSettings
+import com.arata.kitsunelabs.launcher.setting.ControlSettings
 import com.arata.kitsunelabs.launcher.utils.logging.Logger
 import com.arata.kitsunelabs.launcher.viewmodel.GamepadViewModel
 import kotlinx.parcelize.IgnoredOnParcel
@@ -154,7 +154,7 @@ data class GamepadRemapper(
     private fun getDeadzone(event: MotionEvent, axis: Int): Float {
         return try {
             val range = event.device?.getMotionRange(axis, InputDevice.SOURCE_JOYSTICK)
-            val deadzoneScale = AllSettings.gamepadDeadZoneScale.state / 100f
+            val deadzoneScale = ControlSettings.gamepadDeadZoneScale.flow.value / 100f
             val deadzone = (range?.flat ?: 0f) * deadzoneScale
             max(deadzone, 0.1f * deadzoneScale)
         } catch (e: Exception) {

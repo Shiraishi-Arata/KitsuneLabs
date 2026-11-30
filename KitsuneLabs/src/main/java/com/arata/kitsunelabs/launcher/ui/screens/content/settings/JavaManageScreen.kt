@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyColumn
@@ -41,9 +40,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.arata.kitsunelabs.launcher.R
 import com.arata.kitsunelabs.launcher.ZLApplication
@@ -54,14 +51,16 @@ import com.arata.kitsunelabs.launcher.game.launch.executeJarWithUri
 import com.arata.kitsunelabs.launcher.game.multirt.Runtime
 import com.arata.kitsunelabs.launcher.game.multirt.RuntimesManager
 import com.arata.kitsunelabs.launcher.path.PathManager
-import com.arata.kitsunelabs.launcher.setting.AllSettings
 import com.arata.kitsunelabs.launcher.ui.AndroidStringText
 import com.arata.kitsunelabs.launcher.ui.androidText
 import com.arata.kitsunelabs.launcher.ui.base.BaseScreen
+import com.arata.kitsunelabs.launcher.ui.components.AppDialog
 import com.arata.kitsunelabs.launcher.ui.components.CardTitleLayout
 import com.arata.kitsunelabs.launcher.ui.components.IconTextButton
 import com.arata.kitsunelabs.launcher.ui.components.MarqueeText
 import com.arata.kitsunelabs.launcher.ui.components.SimpleAlertDialog
+import com.arata.kitsunelabs.launcher.ui.components.animated
+import com.arata.kitsunelabs.launcher.ui.components.rememberAnimatedContext
 import com.arata.kitsunelabs.launcher.ui.components.rememberDialogMaxHeight
 import com.arata.kitsunelabs.launcher.ui.screens.NestedNavKey
 import com.arata.kitsunelabs.launcher.ui.screens.NormalNavKey
@@ -75,7 +74,6 @@ import com.arata.kitsunelabs.launcher.ui.theme.itemColor
 import com.arata.kitsunelabs.launcher.ui.theme.onCardColor
 import com.arata.kitsunelabs.launcher.ui.theme.onItemColor
 import com.arata.kitsunelabs.launcher.utils.animation.getAnimateTween
-import com.arata.kitsunelabs.launcher.utils.animation.swapAnimateDpAsState
 import com.arata.kitsunelabs.launcher.utils.device.Architecture
 import com.arata.kitsunelabs.launcher.utils.file.checkExtensionOrThrow
 import com.arata.kitsunelabs.launcher.utils.string.getMessageOrToString
@@ -105,10 +103,7 @@ fun JavaManageScreen(
         Triple(key, mainScreenKey, false),
         Triple(NormalNavKey.Settings.JavaManager, settingsScreenKey, false)
     ) { isVisible ->
-        val yOffset by swapAnimateDpAsState(
-            targetValue = (-40).dp,
-            swapIn = isVisible
-        )
+        val ctx = rememberAnimatedContext(isVisible = isVisible)
 
         var runtimes by remember { mutableStateOf(getRuntimes()) }
         var runtimeOperation by remember { mutableStateOf<RuntimeOperation>(RuntimeOperation.None) }
@@ -144,7 +139,7 @@ fun JavaManageScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(all = 12.dp)
-                .offset { IntOffset(x = 0, y = yOffset.roundToPx()) },
+                .animated(ctx),
             position = CardPosition.Single
         ) {
             CardTitleLayout {
@@ -197,8 +192,7 @@ fun JavaManageScreen(
                                         return@ImportSingleFileButton
                                     }
                                     (context as? Activity)?.let { activity ->
-                                        val jreName = AllSettings.javaRuntime.takeIf { AllSettings.autoPickJavaRuntime.getValue() }?.getValue()
-                                        executeJarWithUri(activity, uri, jreName)
+                                        executeJarWithUri(activity, uri)
                                     }
                                 }
                             }
@@ -213,6 +207,7 @@ fun JavaManageScreen(
             LazyColumn(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .weight(1f)
                     .nonInteractiveScrollbar(
                         state = scrollState.scrollIndicatorState!!,
                         orientation = Orientation.Vertical,
@@ -440,7 +435,7 @@ private fun SelectJavaRuntimeDialog(
     onDismissRequest: () -> Unit,
     onSelectRuntime: (Runtime) -> Unit
 ) {
-    Dialog(
+    AppDialog(
         onDismissRequest = onDismissRequest,
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {

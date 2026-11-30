@@ -10,7 +10,6 @@ import android.content.Context;
 import android.os.Handler;
 import android.os.Looper;
 import android.view.Choreographer;
-import android.view.KeyCharacterMap;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
 
@@ -28,7 +27,6 @@ import com.arata.kitsunelabs.launcher.context.ContextsKt;
 import com.arata.kitsunelabs.launcher.game.input.EfficientAndroidLWJGLKeycode;
 import com.arata.kitsunelabs.launcher.game.sdl.DirectGamepadEnableHandler;
 import com.arata.kitsunelabs.launcher.game.sdl.SdlBridge;
-import com.arata.kitsunelabs.launcher.setting.AllSettings;
 
 import org.libsdl.app.SDLActivity;
 import org.libsdl.app.SDLSurface;
@@ -39,6 +37,8 @@ import java.lang.ref.WeakReference;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.FloatBuffer;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 
 import dalvik.annotation.optimization.CriticalNative;
@@ -55,6 +55,7 @@ public class CallbackBridge {
     private static final int GLFW_ARROW_CURSOR = 0x36001;
 
     private static final Handler MAIN_HANDLER = new Handler(Looper.getMainLooper());
+    private static volatile ClipboardManager sClipboardManager;
     private static volatile boolean isGrabbing = false;
     private static final Consumer<Boolean> grabListener = isGrabbing ->
             ZLBridgeStates.changeCursorMode(isGrabbing ? CURSOR_DISABLED : CURSOR_ENABLED);
@@ -196,18 +197,9 @@ public class CallbackBridge {
         if (keycode > LwjglGlfwKeycode.GLFW_KEY_UNKNOWN && keycode <= LwjglGlfwKeycode.GLFW_KEY_LAST) {
             nativeSendKey(keycode, scancode, isDown ? 1 : 0, modifiers);
         }
-        // 补齐桌面键盘 keydown 与字符事件成对到达的语义：lwjglx 系 LWJGL2 兼容层
-        // 参考 Display.keyCallback（https://github.com/CleanroomMC/LWJGLXX/blob/master/src/main/java/org/lwjglx/opengl/Display.java）
-        // 将字母/数字/标点的 keydown 暂存，等 charMods 事件合并后才投给游戏；
-        // 虚拟按键等来源不携带字符，按键位反查补发，否则按键无法驱动绑定
-        char charToSend = keychar;
-        if (isDown && charToSend == '\u0000'
-                && keycode > LwjglGlfwKeycode.GLFW_KEY_SPACE && keycode <= LwjglGlfwKeycode.GLFW_KEY_GRAVE_ACCENT) {
-            charToSend = getUnicodeChar(EfficientAndroidLWJGLKeycode.getAndroidKeycode(keycode), modifiers);
-        }
-        if (isDown && !Character.isISOControl(charToSend)) {
-            nativeSendCharMods(charToSend, modifiers);
-            nativeSendChar(charToSend);
+        if (isDown && !Character.isISOControl(keychar)) {
+            nativeSendCharMods(keychar, modifiers);
+            nativeSendChar(keychar);
         }
         if (!SdlBridge.getSdlEnabled()) return;
         int androidKeycode = EfficientAndroidLWJGLKeycode.getSdlAndroidKeycode(keycode);
@@ -216,8 +208,8 @@ public class CallbackBridge {
             if (isDown) {
                 SDLActivity.onNativeKeyDown(androidKeycode);
                 // 游戏只在 SDL_EVENT_TEXT_INPUT 里插入字符，仅 KEYDOWN 不会有任何输入
-                if (isTextEventChar(charToSend, modifiers) && SDLActivity.isSDLTextInputActive()) {
-                    SDLActivity.onNativeTextInput(String.valueOf(charToSend));
+                if (isTextEventChar(keychar, modifiers) && SDLActivity.isSDLTextInputActive()) {
+                    SDLActivity.onNativeTextInput(String.valueOf(keychar));
                 }
             } else {
                 SDLActivity.onNativeKeyUp(androidKeycode);
@@ -231,24 +223,14 @@ public class CallbackBridge {
         return (modifiers & LwjglGlfwKeycode.GLFW_MOD_CONTROL) == 0;
     }
 
-    private static final KeyCharacterMap sKeyCharacterMap = KeyCharacterMap.load(KeyCharacterMap.VIRTUAL_KEYBOARD);
-
-    /** 按键位与修饰键反查字符，键位无字符时返回 '\0' */
-    private static char getUnicodeChar(int androidKeycode, int glfwMods) {
-        int meta = 0;
-        if ((glfwMods & LwjglGlfwKeycode.GLFW_MOD_SHIFT) != 0) meta |= KeyEvent.META_SHIFT_ON;
-        if ((glfwMods & LwjglGlfwKeycode.GLFW_MOD_ALT) != 0) meta |= KeyEvent.META_ALT_ON;
-        if ((glfwMods & LwjglGlfwKeycode.GLFW_MOD_CONTROL) != 0) meta |= KeyEvent.META_CTRL_ON;
-        int unicode = sKeyCharacterMap.get(androidKeycode, meta);
-        return unicode > 0 && unicode < 0x10000 ? (char) unicode : '\u0000';
-    }
-
     public static void sendChar(char keychar, int modifiers){
         nativeSendCharMods(keychar, modifiers);
         nativeSendChar(keychar);
         if (!SdlBridge.getSdlEnabled()) return;
-        SDLActivity.onNativeKeyDown(EfficientAndroidLWJGLKeycode.getAndroidKeycode(keychar));
-        SDLActivity.onNativeKeyUp(EfficientAndroidLWJGLKeycode.getAndroidKeycode(keychar));
+        //输入法字符只能以 SDL 文本输入形式进入游戏，不能合成按键事件触发绑定
+        if (isTextEventChar(keychar, modifiers) && SDLActivity.isSDLTextInputActive()) {
+            SDLActivity.onNativeTextInput(String.valueOf(keychar));
+        }
     }
 
     public static void sendKeyPress(int keyCode, int modifiers, boolean status) {
@@ -348,25 +330,61 @@ public class CallbackBridge {
     @SuppressWarnings("unused")
     @Keep
     public static @Nullable String accessAndroidClipboard(int type, String copy) {
-        ClipboardManager clipboard = (ClipboardManager) ContextsKt.getGlobalContext().getSystemService(Context.CLIPBOARD_SERVICE);
         String result = null;
         switch (type) {
-            case CLIPBOARD_COPY:
-                ClipData clip = ClipData.newPlainText(BuildKeys.INSTANCE.getLAUNCHER_IDENTIFIER(), copy);
-                clipboard.setPrimaryClip(clip);
+            case CLIPBOARD_COPY: {
+                ClipboardManager clipboard = getClipboardManager();
+                if (clipboard != null) {
+                    ClipData clip = ClipData.newPlainText(BuildKeys.INSTANCE.getLAUNCHER_IDENTIFIER(), copy);
+                    clipboard.setPrimaryClip(clip);
+                }
                 break;
-            case CLIPBOARD_PASTE:
-                if (clipboard.hasPrimaryClip() && clipboard.getPrimaryClipDescription().hasMimeType(ClipDescription.MIMETYPE_TEXT_PLAIN)) {
+            }
+            case CLIPBOARD_PASTE: {
+                ClipboardManager clipboard = getClipboardManager();
+                if (clipboard != null && clipboard.hasPrimaryClip() && clipboard.getPrimaryClipDescription().hasMimeType(ClipDescription.MIMETYPE_TEXT_PLAIN)) {
                     result = clipboard.getPrimaryClip().getItemAt(0).getText().toString();
                 } else {
                     result = "";
                 }
                 break;
+            }
             case CLIPBOARD_OPEN:
                 ZLNativeInvoker.openLink(copy);
                 break;
         }
         return result;
+    }
+
+    /**
+     * On Android 8.x, the ClipboardManager constructor creates a Handler on the calling thread,
+     * so obtaining the clipboard service from a looper-less thread (the game threads) throws
+     * immediately. Build and cache the instance on the main thread once; afterwards calls from
+     * any thread are safe, as they only post messages to the main looper.
+     */
+    private static @Nullable ClipboardManager getClipboardManager() {
+        ClipboardManager clipboard = sClipboardManager;
+        if (clipboard != null) return clipboard;
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            clipboard = (ClipboardManager) ContextsKt.getGlobalContext().getSystemService(Context.CLIPBOARD_SERVICE);
+            sClipboardManager = clipboard;
+        } else {
+            CountDownLatch latch = new CountDownLatch(1);
+            MAIN_HANDLER.post(() -> {
+                try {
+                    sClipboardManager = (ClipboardManager) ContextsKt.getGlobalContext().getSystemService(Context.CLIPBOARD_SERVICE);
+                } finally {
+                    latch.countDown();
+                }
+            });
+            try {
+                latch.await(2, TimeUnit.SECONDS);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+            clipboard = sClipboardManager;
+        }
+        return clipboard;
     }
 
     public static int getCurrentMods() {

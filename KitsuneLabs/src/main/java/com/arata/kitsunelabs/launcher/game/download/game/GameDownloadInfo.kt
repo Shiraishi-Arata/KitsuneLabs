@@ -1,6 +1,5 @@
 package com.arata.kitsunelabs.launcher.game.download.game
 
-import com.arata.kitsunelabs.launcher.game.addons.modloader.cleanroom.CleanroomVersion
 import com.arata.kitsunelabs.launcher.game.addons.modloader.fabriclike.fabric.FabricVersion
 import com.arata.kitsunelabs.launcher.game.addons.modloader.fabriclike.legacyfabric.LegacyFabricVersion
 import com.arata.kitsunelabs.launcher.game.addons.modloader.fabriclike.quilt.QuiltVersion
@@ -23,5 +22,4 @@ data class GameDownloadInfo(
     val legacyFabricAPI: ModVersion? = null,
     val quilt: QuiltVersion? = null,
     val quiltAPI: ModVersion? = null,
-    val cleanroom: CleanroomVersion? = null,
 )

@@ -16,8 +16,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
 import com.arata.kitsunelabs.launcher.R
+import com.arata.kitsunelabs.launcher.ui.components.AppDialog
 import com.arata.kitsunelabs.launcher.ui.theme.cardColor
 import com.arata.kitsunelabs.launcher.ui.theme.onCardColor
 
@@ -39,7 +39,7 @@ fun LogShareMenu(
     when (operation) {
         is LogShareMenuOperation.None -> {}
         is LogShareMenuOperation.ShowMenu -> {
-            Dialog(
+            AppDialog(
                 onDismissRequest = {
                     onChange(LogShareMenuOperation.None)
                 }

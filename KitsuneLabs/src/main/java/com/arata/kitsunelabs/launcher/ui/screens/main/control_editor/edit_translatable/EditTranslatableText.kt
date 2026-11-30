@@ -37,12 +37,12 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.arata.kitsunelabs.ui.layercontroller.observable.ObservableLocalizedString
 import com.arata.kitsunelabs.ui.layercontroller.observable.ObservableTranslatableString
 import com.arata.kitsunelabs.ui.layercontroller.utils.toSimpleLangTag
 import com.arata.kitsunelabs.launcher.R
+import com.arata.kitsunelabs.launcher.ui.components.AppDialog
 import com.arata.kitsunelabs.launcher.ui.components.ImePanContainer
 import com.arata.kitsunelabs.launcher.ui.components.MarqueeText
 import com.arata.kitsunelabs.launcher.ui.components.OwnOutlinedTextField
@@ -84,7 +84,7 @@ fun EditTranslatableTextDialog(
         fieldError != null
     }
 
-    Dialog(
+    AppDialog(
         onDismissRequest = {
             if (onDismissRequest != null) {
                 onDismissRequest()

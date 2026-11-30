@@ -20,7 +20,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilledTonalButton
@@ -31,6 +30,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -45,7 +45,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.arata.kitsunelabs.launcher.R
 import com.arata.kitsunelabs.launcher.ui.theme.cardColor
@@ -63,7 +62,7 @@ import kotlin.coroutines.CoroutineContext
 fun rememberDialogMaxHeight(): Dp {
     val windowInfo = LocalWindowInfo.current
     val density = LocalDensity.current
-    var maxHeight by remember(windowInfo) { mutableStateOf(windowInfo.containerSize.height) }
+    var maxHeight by remember(windowInfo) { mutableIntStateOf(windowInfo.containerSize.height) }
     maxHeight = maxOf(maxHeight, windowInfo.containerSize.height)
     return with(density) { maxHeight.toDp() }
 }
@@ -87,7 +86,7 @@ fun SimpleAlertDialog(
     onConfirm: () -> Unit,
     onDismiss: () -> Unit
 ) {
-    AlertDialog(
+    AppAlertDialog(
         onDismissRequest = {
             if (dismissByDialog) onDismiss()
         },
@@ -136,7 +135,7 @@ fun SimpleAlertDialog(
     dismissByDialog: Boolean = true,
     onDismiss: () -> Unit
 ) {
-    AlertDialog(
+    AppAlertDialog(
         onDismissRequest = {
             if (dismissByDialog) onDismiss()
         },
@@ -174,7 +173,7 @@ fun SimpleAlertDialog(
     onCancel: () -> Unit,
     onDismissRequest: () -> Unit = {}
 ) {
-    AlertDialog(
+    AppAlertDialog(
         onDismissRequest = onDismissRequest,
         title = {
             Text(
@@ -205,6 +204,46 @@ fun SimpleAlertDialog(
     )
 }
 
+/**
+ * 展示仅带确认按钮的警告对话框
+ *
+ * @param title 对话框标题
+ * @param text 对话框内容
+ * @param onDismiss 点击确认或对话框外部的回调
+ */
+@Composable
+fun SimpleAlertDialog(
+    title: String,
+    text: @Composable () -> Unit = {},
+    confirmText: String = stringResource(R.string.generic_confirm),
+    onDismiss: () -> Unit
+) {
+    AppAlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleLarge
+            )
+        },
+        text = {
+            val scrollState = rememberScrollState()
+            Column(
+                modifier = Modifier
+                    .fadeEdge(state = scrollState)
+                    .verticalScrollWithBar(state = scrollState)
+            ) {
+                text()
+            }
+        },
+        confirmButton = {
+            Button(onClick = onDismiss) {
+                MarqueeText(text = confirmText)
+            }
+        }
+    )
+}
+
 @Composable
 fun SimpleEditDialog(
     title: String,
@@ -222,7 +261,7 @@ fun SimpleEditDialog(
     onCancel: () -> Unit = onDismissRequest,
     onConfirm: () -> Unit = {},
 ) {
-    Dialog(
+    AppDialog(
         onDismissRequest = onDismissRequest,
         properties = DialogProperties(decorFitsSystemWindows = false)
     ) {
@@ -299,7 +338,7 @@ fun SimpleEditDialog(
     extraContent: @Composable (() -> Unit)? = null,
     onConfirm: () -> Unit = {},
 ) {
-    Dialog(
+    AppDialog(
         onDismissRequest = {},
         properties = DialogProperties(decorFitsSystemWindows = false)
     ) {
@@ -492,7 +531,7 @@ fun <T> SimpleListDialog(
 ) {
     var selectedItem: T? by remember { mutableStateOf(current) }
 
-    Dialog(
+    AppDialog(
         onDismissRequest = {
             onDismissRequest(false)
         }
@@ -604,7 +643,7 @@ fun ProgressDialog(
     title: String = stringResource(R.string.generic_in_progress),
     text: String? = null
 ) {
-    Dialog(onDismissRequest = {}) {
+    AppDialog(onDismissRequest = {}) {
         Surface(
             shape = MaterialTheme.shapes.extraLarge,
             color = cardColor(false),

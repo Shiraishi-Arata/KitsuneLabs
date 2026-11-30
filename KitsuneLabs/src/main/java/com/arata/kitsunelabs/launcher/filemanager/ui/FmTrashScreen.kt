@@ -12,7 +12,6 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -35,7 +34,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -59,17 +57,16 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.zIndex
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.arata.kitsunelabs.launcher.R
 import com.arata.kitsunelabs.launcher.filemanager.config.FmConfig
 import com.arata.kitsunelabs.launcher.filemanager.logic.ops.ConflictResolution
 import com.arata.kitsunelabs.launcher.filemanager.logic.trash.TrashItem
 import com.arata.kitsunelabs.launcher.filemanager.ui.components.AppBarSubTexts
-import com.arata.kitsunelabs.launcher.filemanager.ui.components.FmAlertDialog
 import com.arata.kitsunelabs.launcher.filemanager.ui.components.FmCardPosition
 import com.arata.kitsunelabs.launcher.filemanager.ui.components.FmIcons
 import com.arata.kitsunelabs.launcher.filemanager.ui.components.fmSwipeTrigger
@@ -92,6 +89,8 @@ import com.arata.kitsunelabs.launcher.filemanager.viewmodel.TrashItemView
 import com.arata.kitsunelabs.launcher.filemanager.viewmodel.TrashListView
 import com.arata.kitsunelabs.launcher.filemanager.viewmodel.TrashSortConfig
 import com.arata.kitsunelabs.launcher.filemanager.viewmodel.TrashViewState
+import com.arata.kitsunelabs.launcher.ui.components.PullToRefreshLayout
+import com.arata.kitsunelabs.launcher.ui.components.SimpleAlertDialog
 import com.arata.kitsunelabs.launcher.utils.file.formatFileSize
 import com.arata.kitsunelabs.launcher.utils.formatDate
 import kotlin.math.floor
@@ -115,7 +114,6 @@ private sealed interface FmTrashOperation {
  * @param onExit 退出文件管理器回调
  * @param onToggleOrientation 横竖屏切换回调
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun FmTrashScreen(
     vm: FileManagerViewModel,
@@ -259,10 +257,13 @@ private fun TrashContent(
 
     val contentState = if (list.loading) null else list.items
 
-    Box(
+    PullToRefreshLayout(
         modifier = Modifier
             .fillMaxSize()
-            .graphicsLayer { alpha = contentAlpha.value }
+            .graphicsLayer { alpha = contentAlpha.value },
+        isRefreshing = false,
+        enabled = !list.loading,
+        onRefresh = vm::refreshTrashList,
     ) {
         AnimatedContent(
             targetState = contentState,
@@ -364,7 +365,6 @@ private fun TrashStatusBox(text: String) {
     }
 }
 
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun FmTrashItem(
     item: TrashItemView,
@@ -478,7 +478,9 @@ private fun TrashSingleMenu(
     Box {
         DropdownMenu(
             expanded = expanded,
-            onDismissRequest = onDismiss
+            onDismissRequest = onDismiss,
+            shape = MaterialTheme.shapes.large,
+            shadowElevation = 3.dp
         ) {
             DropdownMenuItem(
                 text = { Text(stringResource(R.string.fm_property)) },
@@ -515,7 +517,9 @@ private fun TrashMultiMenu(
     Box {
         DropdownMenu(
             expanded = expanded,
-            onDismissRequest = onDismiss
+            onDismissRequest = onDismiss,
+            shape = MaterialTheme.shapes.large,
+            shadowElevation = 3.dp
         ) {
             DropdownMenuItem(
                 text = { Text(stringResource(R.string.fm_trash_restore)) },
@@ -557,7 +561,9 @@ private fun FmTrashMoreMenu(
         onDismissRequest = {
             menuExpanded = false
             sortExpanded = false
-        }
+        },
+        shape = MaterialTheme.shapes.large,
+        shadowElevation = 3.dp
     ) {
         DropdownMenuItem(
             text = { Text(stringResource(R.string.generic_refresh)) },
@@ -590,7 +596,9 @@ private fun FmTrashMoreMenu(
 
         DropdownMenu(
             expanded = sortExpanded,
-            onDismissRequest = { sortExpanded = false }
+            onDismissRequest = { sortExpanded = false },
+            shape = MaterialTheme.shapes.large,
+            shadowElevation = 3.dp
         ) {
             FmTrashSortMenuItem(
                 labelRes = R.string.fm_sort_name,
@@ -831,7 +839,7 @@ private fun TrashDialogs(
             )
         }
 
-        is FmTrashOperation.RestoreConfirm -> FmAlertDialog(
+        is FmTrashOperation.RestoreConfirm -> SimpleAlertDialog(
             title = stringResource(R.string.fm_trash_restore_confirm_title),
             text = stringResource(R.string.fm_trash_restore_confirm_text, trashOperation.item.meta.name),
             onConfirm = {
@@ -841,7 +849,7 @@ private fun TrashDialogs(
             onDismiss = { updateTrashOperation(FmTrashOperation.None) }
         )
 
-        is FmTrashOperation.PurgeConfirm -> FmAlertDialog(
+        is FmTrashOperation.PurgeConfirm -> SimpleAlertDialog(
             title = stringResource(R.string.fm_trash_purge_confirm_title),
             text = stringResource(R.string.fm_trash_purge_confirm_text, trashOperation.item.meta.name),
             confirmText = stringResource(R.string.generic_delete),
@@ -855,7 +863,7 @@ private fun TrashDialogs(
         FmTrashOperation.RestoreAllConfirm -> {
             val total = (uiState.trashView as? TrashViewState.Opened)?.trashListView?.total ?: 0
             val selected = vm.selectedTrashItems()
-            FmAlertDialog(
+            SimpleAlertDialog(
                 title = stringResource(R.string.fm_trash_restore_all_title),
                 text = if (selected.isNotEmpty()) {
                     stringResource(R.string.fm_trash_restore_selected_text, selected.size)
@@ -876,7 +884,7 @@ private fun TrashDialogs(
 
         FmTrashOperation.PurgeAllConfirm -> {
             val selected = vm.selectedTrashItems()
-            FmAlertDialog(
+            SimpleAlertDialog(
                 title = stringResource(R.string.fm_trash_purge_confirm_title),
                 text = stringResource(R.string.fm_trash_purge_selected_text, selected.size),
                 confirmText = stringResource(R.string.generic_delete),
@@ -888,7 +896,7 @@ private fun TrashDialogs(
             )
         }
 
-        FmTrashOperation.ClearConfirm -> FmAlertDialog(
+        FmTrashOperation.ClearConfirm -> SimpleAlertDialog(
             title = stringResource(R.string.fm_trash_clear),
             text = stringResource(
                 R.string.fm_trash_confirm_purge,
@@ -902,7 +910,7 @@ private fun TrashDialogs(
             onDismiss = { updateTrashOperation(FmTrashOperation.None) }
         )
 
-        FmTrashOperation.RangeSelectHelp -> FmAlertDialog(
+        FmTrashOperation.RangeSelectHelp -> SimpleAlertDialog(
             title = stringResource(R.string.fm_range_select_help),
             text = stringResource(R.string.fm_range_select_help_text),
             onDismiss = { updateTrashOperation(FmTrashOperation.None) }

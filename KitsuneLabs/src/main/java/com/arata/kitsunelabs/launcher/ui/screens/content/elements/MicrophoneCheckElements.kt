@@ -39,10 +39,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
 import com.arata.kitsunelabs.launcher.R
 import com.arata.kitsunelabs.launcher.ui.AndroidStringText
 import com.arata.kitsunelabs.launcher.ui.androidText
+import com.arata.kitsunelabs.launcher.ui.components.AppDialog
 import com.arata.kitsunelabs.launcher.ui.components.MarqueeText
 import com.arata.kitsunelabs.launcher.ui.components.rememberDialogMaxHeight
 import com.arata.kitsunelabs.launcher.ui.theme.cardColor
@@ -109,7 +109,7 @@ fun MicrophoneCheckDialog(
         }
     )
 
-    Dialog(
+    AppDialog(
         onDismissRequest = {
             micMeter.stop()
         }

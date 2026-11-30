@@ -1,10 +1,10 @@
 package com.arata.kitsunelabs.launcher.game.version.mod
 
 import android.os.Parcelable
-import com.arata.kitsunelabs.launcher.game.download.assets.platform.Platform
-import com.arata.kitsunelabs.launcher.game.download.assets.platform.PlatformVersion
-import com.arata.kitsunelabs.launcher.game.download.assets.platform.curseforge.models.CurseForgeFile
-import com.arata.kitsunelabs.launcher.game.download.assets.platform.modrinth.models.ModrinthVersion
+import com.arata.kitsunelabs.launcher.game.download.addon.platform.Platform
+import com.arata.kitsunelabs.launcher.game.download.addon.platform.PlatformVersion
+import com.arata.kitsunelabs.launcher.game.download.addon.platform.curseforge.models.CurseForgeFile
+import com.arata.kitsunelabs.launcher.game.download.addon.platform.modrinth.models.ModrinthVersion
 import kotlinx.parcelize.Parcelize
 
 /**

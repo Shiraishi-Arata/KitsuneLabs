@@ -3,7 +3,6 @@ package com.arata.kitsunelabs.launcher.ui.screens.content.versions
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.horizontalScroll
@@ -19,7 +18,6 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -61,7 +59,6 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.ViewModel
@@ -73,17 +70,22 @@ import com.arata.kitsunelabs.launcher.game.version.installed.Version
 import com.arata.kitsunelabs.launcher.game.version.installed.VersionFolders
 import com.arata.kitsunelabs.launcher.game.version.resource_pack.ResourcePackInfo
 import com.arata.kitsunelabs.launcher.game.version.resource_pack.parseResourcePack
+import com.arata.kitsunelabs.launcher.setting.MiscSettings
 import com.arata.kitsunelabs.launcher.ui.base.BaseScreen
 import com.arata.kitsunelabs.launcher.ui.components.CardTitleLayout
 import com.arata.kitsunelabs.launcher.ui.components.ContentCheckBox
 import com.arata.kitsunelabs.launcher.ui.components.EdgeDirection
 import com.arata.kitsunelabs.launcher.ui.components.IconTextButton
 import com.arata.kitsunelabs.launcher.ui.components.ProgressDialog
+import com.arata.kitsunelabs.launcher.ui.components.PullToRefreshLayout
 import com.arata.kitsunelabs.launcher.ui.components.ScalingLabel
 import com.arata.kitsunelabs.launcher.ui.components.SimpleAlertDialog
 import com.arata.kitsunelabs.launcher.ui.components.SimpleTextInputField
 import com.arata.kitsunelabs.launcher.ui.components.TooltipIconButton
+import com.arata.kitsunelabs.launcher.ui.components.animated
 import com.arata.kitsunelabs.launcher.ui.components.fadeEdge
+import com.arata.kitsunelabs.launcher.ui.components.marquee
+import com.arata.kitsunelabs.launcher.ui.components.rememberAnimatedContext
 import com.arata.kitsunelabs.launcher.ui.screens.NestedNavKey
 import com.arata.kitsunelabs.launcher.ui.screens.NormalNavKey
 import com.arata.kitsunelabs.launcher.ui.screens.TitledNavKey
@@ -103,7 +105,6 @@ import com.arata.kitsunelabs.launcher.ui.screens.content.versions.layouts.Versio
 import com.arata.kitsunelabs.launcher.ui.theme.itemColor
 import com.arata.kitsunelabs.launcher.ui.theme.onItemColor
 import com.arata.kitsunelabs.launcher.utils.animation.getAnimateTween
-import com.arata.kitsunelabs.launcher.utils.animation.swapAnimateDpAsState
 import com.arata.kitsunelabs.launcher.utils.file.FolderFileCounter
 import com.arata.kitsunelabs.launcher.utils.file.formatFileSize
 import com.arata.kitsunelabs.launcher.viewmodel.ErrorViewModel
@@ -125,10 +126,6 @@ private class ResourcePackManageViewModel(
     var allPacks by mutableStateOf<List<ResourcePackInfo>>(emptyList())
         private set
     var filteredPacks by mutableStateOf<List<ResourcePackInfo>?>(null)
-        private set
-    var sortByEnum by mutableStateOf(SortByEnum.Name)
-        private set
-    var isAscending by mutableStateOf(true)
         private set
 
     var packState by mutableStateOf<LoadingState>(LoadingState.None)
@@ -212,12 +209,13 @@ private class ResourcePackManageViewModel(
     }
 
     fun updateSortBy(sortByEnum: SortByEnum) {
-        this.sortByEnum = sortByEnum
+        MiscSettings.resourcePackSortBy.save(sortByEnum)
         filterPacks()
     }
 
     fun updateSortOrder() {
-        this.isAscending = !this.isAscending
+        val ascending = MiscSettings.resourcePackSortAscending
+        ascending.save(!ascending.flow.value)
         filterPacks()
     }
 
@@ -226,6 +224,8 @@ private class ResourcePackManageViewModel(
     )
 
     private fun filterPacks() {
+        val sortByEnum = MiscSettings.resourcePackSortBy.flow.value
+        val isAscending = MiscSettings.resourcePackSortAscending.flow.value
         filteredPacks = allPacks
             .takeIf { it.isNotEmpty() }
             ?.filterPacks(packFilter)
@@ -244,7 +244,6 @@ private class ResourcePackManageViewModel(
     }
 
     override fun onCleared() {
-        super.onCleared()
         job?.cancel()
         job = null
     }
@@ -298,102 +297,106 @@ fun ResourcePackManageScreen(
             onRefresh = { viewModel.refresh() }
         )
 
-        val yOffset by swapAnimateDpAsState(
-            targetValue = (-40).dp,
-            swapIn = isVisible
+        val ctx = rememberAnimatedContext(isVisible = isVisible)
+        val operationScope = rememberCoroutineScope()
+
+        var resourcePackOperation by remember { mutableStateOf<ResourcePackOperation>(ResourcePackOperation.None) }
+        fun runProgress(task: () -> Unit) {
+            operationScope.launch(Dispatchers.IO) {
+                resourcePackOperation = ResourcePackOperation.Progress
+                task()
+                resourcePackOperation = ResourcePackOperation.None
+                viewModel.refresh()
+            }
+        }
+        ResourcePackOperation(
+            resourcePackDir = resourcePackDir,
+            resourcePackOperation = resourcePackOperation,
+            updateOperation = { resourcePackOperation = it },
+            onRename = { newName, packInfo ->
+                runProgress {
+                    val extension = if (packInfo.file.isFile) {
+                        ".${packInfo.file.extension}"
+                    } else ""
+                    packInfo.file.renameTo(File(resourcePackDir, "$newName$extension"))
+                }
+            },
+            onDelete = { packInfo ->
+                runProgress {
+                    FileUtils.deleteQuietly(packInfo.file)
+                }
+            }
         )
 
         VersionChunkBackground(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(all = 12.dp)
-                .offset { IntOffset(x = 0, y = yOffset.roundToPx()) },
+                .animated(ctx),
             paddingValues = PaddingValues()
         ) {
-            val operationScope = rememberCoroutineScope()
-
-            when (viewModel.packState) {
-                is LoadingState.None -> {
-                    var resourcePackOperation by remember { mutableStateOf<ResourcePackOperation>(ResourcePackOperation.None) }
-                    fun runProgress(task: () -> Unit) {
-                        operationScope.launch(Dispatchers.IO) {
-                            resourcePackOperation = ResourcePackOperation.Progress
-                            task()
-                            resourcePackOperation = ResourcePackOperation.None
-                            viewModel.refresh()
-                        }
-                    }
-                    ResourcePackOperation(
-                        resourcePackDir = resourcePackDir,
-                        resourcePackOperation = resourcePackOperation,
-                        updateOperation = { resourcePackOperation = it },
-                        onRename = { newName, packInfo ->
-                            runProgress {
-                                val extension = if (packInfo.file.isFile) {
-                                    ".${packInfo.file.extension}"
-                                } else ""
-                                packInfo.file.renameTo(File(resourcePackDir, "$newName$extension"))
-                            }
-                        },
-                        onDelete = { packInfo ->
-                            runProgress {
-                                FileUtils.deleteQuietly(packInfo.file)
-                            }
-                        }
-                    )
-
-                    Column {
-                        ResourcePackHeader(
-                            modifier = Modifier.fillMaxWidth(),
-                            packFilter = viewModel.packFilter,
-                            changePackFilter = { viewModel.updateFilter(it) },
-                            supportedSortByEnums = viewModel.supportedSortByEnums,
-                            sortByEnum = viewModel.sortByEnum,
-                            onSortByChanged = { viewModel.updateSortBy(it) },
-                            isAscending = viewModel.isAscending,
-                            onToggleSortOrder = { viewModel.updateSortOrder() },
-                            resourcePackDir = resourcePackDir,
-                            onDeleteAll = {
-                                val selected = viewModel.selectedPacks
-                                if (
-                                    viewModel.deleteAllOperation == DeleteAllOperation.None &&
-                                    selected.isNotEmpty()
-                                ) {
-                                    viewModel.deleteAllOperation = DeleteAllOperation.Warning(
-                                        files = selected.map { pack ->
-                                            pack.file
-                                        }
-                                    )
+            Column(modifier = Modifier.fillMaxSize()) {
+                ResourcePackHeader(
+                    modifier = Modifier.fillMaxWidth(),
+                    packFilter = viewModel.packFilter,
+                    changePackFilter = { viewModel.updateFilter(it) },
+                    supportedSortByEnums = viewModel.supportedSortByEnums,
+                    sortByEnum = MiscSettings.resourcePackSortBy.state,
+                    onSortByChanged = { viewModel.updateSortBy(it) },
+                    isAscending = MiscSettings.resourcePackSortAscending.state,
+                    onToggleSortOrder = { viewModel.updateSortOrder() },
+                    resourcePackDir = resourcePackDir,
+                    onDeleteAll = {
+                        val selected = viewModel.selectedPacks
+                        if (
+                            viewModel.deleteAllOperation == DeleteAllOperation.None &&
+                            selected.isNotEmpty()
+                        ) {
+                            viewModel.deleteAllOperation = DeleteAllOperation.Warning(
+                                files = selected.map { pack ->
+                                    pack.file
                                 }
-                            },
-                            isFilesSelected = viewModel.selectedPacks.isNotEmpty(),
-                            onSelectAll = { viewModel.selectAllFiles() },
-                            onClearFilesSelected = { viewModel.clearSelected() },
-                            swapToDownload = swapToDownload,
-                            onRefresh = {
-                                viewModel.refresh()
-                            },
-                            submitError = submitError,
-                        )
+                            )
+                        }
+                    },
+                    isFilesSelected = viewModel.selectedPacks.isNotEmpty(),
+                    onSelectAll = { viewModel.selectAllFiles() },
+                    onClearFilesSelected = { viewModel.clearSelected() },
+                    swapToDownload = swapToDownload,
+                    onRefresh = {
+                        viewModel.refresh()
+                    },
+                    submitError = submitError,
+                    enabled = viewModel.packState is LoadingState.None,
+                )
 
-                        ResourcePackList(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .weight(1f),
-                            packList = viewModel.filteredPacks,
-                            selectedPacks = viewModel.selectedPacks,
-                            removeFromSelected = { viewModel.selectedPacks.remove(it) },
-                            addToSelected = { viewModel.selectedPacks.add(it) },
-                            updateOperation = { resourcePackOperation = it }
-                        )
-                    }
-                }
-                is LoadingState.Loading -> {
-                    Box(
-                        Modifier.fillMaxSize(),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        LoadingIndicator()
+                PullToRefreshLayout(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f),
+                    isRefreshing = false,
+                    enabled = viewModel.packState !is LoadingState.Loading,
+                    onRefresh = viewModel::refresh,
+                ) {
+                    when (viewModel.packState) {
+                        is LoadingState.None -> {
+                            ResourcePackList(
+                                modifier = Modifier.fillMaxSize(),
+                                packList = viewModel.filteredPacks,
+                                selectedPacks = viewModel.selectedPacks,
+                                removeFromSelected = { viewModel.selectedPacks.remove(it) },
+                                addToSelected = { viewModel.selectedPacks.add(it) },
+                                updateOperation = { resourcePackOperation = it }
+                            )
+                        }
+                        is LoadingState.Loading -> {
+                            Box(
+                                Modifier.fillMaxSize(),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                LoadingIndicator()
+                            }
+                        }
                     }
                 }
             }
@@ -420,7 +423,8 @@ private fun ResourcePackHeader(
     onRefresh: () -> Unit,
     submitError: (ErrorViewModel.ThrowableMessage) -> Unit,
     inputFieldColor: Color = itemColor(),
-    inputFieldContentColor: Color = onItemColor()
+    inputFieldContentColor: Color = onItemColor(),
+    enabled: Boolean = true,
 ) {
     CardTitleLayout(modifier = modifier) {
         BoxWithConstraints(
@@ -433,7 +437,8 @@ private fun ResourcePackHeader(
                 Box {
                     var expanded by remember { mutableStateOf(false) }
                     IconButton(
-                        onClick = { expanded = !expanded }
+                        onClick = { expanded = !expanded },
+                        enabled = enabled,
                     ) {
                         Icon(
                             painter = painterResource(R.drawable.ic_sort),
@@ -447,7 +452,8 @@ private fun ResourcePackHeader(
                         currentEnum = sortByEnum,
                         onEnumChanged = onSortByChanged,
                         isAscending = isAscending,
-                        onToggleSortOrder = onToggleSortOrder
+                        onToggleSortOrder = onToggleSortOrder,
+                        enabled = enabled,
                     )
                 }
 
@@ -465,7 +471,8 @@ private fun ResourcePackHeader(
                     },
                     color = inputFieldColor,
                     contentColor = inputFieldContentColor,
-                    singleLine = true
+                    singleLine = true,
+                    enabled = enabled,
                 )
 
                 AnimatedVisibility(
@@ -474,7 +481,8 @@ private fun ResourcePackHeader(
                 ) {
                     Row {
                         IconButton(
-                            onClick = onDeleteAll
+                            onClick = onDeleteAll,
+                            enabled = enabled,
                         ) {
                             Icon(
                                 painter = painterResource(R.drawable.ic_delete_outlined),
@@ -483,7 +491,8 @@ private fun ResourcePackHeader(
                         }
 
                         IconButton(
-                            onClick = onSelectAll
+                            onClick = onSelectAll,
+                            enabled = enabled,
                         ) {
                             Icon(
                                 painter = painterResource(R.drawable.ic_select_all),
@@ -492,6 +501,7 @@ private fun ResourcePackHeader(
                         }
 
                         IconButton(
+                            enabled = enabled,
                             onClick = {
                                 if (isFilesSelected) onClearFilesSelected()
                             }
@@ -532,6 +542,7 @@ private fun ResourcePackHeader(
                 ) {
                     ContentCheckBox(
                         checked = packFilter.onlyShowValid,
+                        enabled = enabled,
                         onCheckedChange = { changePackFilter(packFilter.copy(onlyShowValid = it)) }
                     ) {
                         Text(
@@ -551,6 +562,7 @@ private fun ResourcePackHeader(
                     )
                     ImportMultipleFileButton(
                         extension = "zip",
+                        enabled = enabled,
                         progressUris = { uris ->
                             TaskSystem.submitTask(
                                 taskBuilder(uris)
@@ -561,11 +573,13 @@ private fun ResourcePackHeader(
                     IconTextButton(
                         onClick = swapToDownload,
                         painter = painterResource(R.drawable.ic_download_2_filled),
-                        text = stringResource(R.string.generic_download)
+                        text = stringResource(R.string.generic_download),
+                        enabled = enabled,
                     )
 
                     IconButton(
-                        onClick = onRefresh
+                        onClick = onRefresh,
+                        enabled = enabled,
                     ) {
                         Icon(
                             painter = painterResource(R.drawable.ic_refresh),
@@ -690,7 +704,7 @@ private fun ResourcePackItemLayout(
                 verticalArrangement = Arrangement.Center
             ) {
                 MinecraftColorTextNormal(
-                    modifier = Modifier.basicMarquee(iterations = Int.MAX_VALUE),
+                    modifier = Modifier.marquee(),
                     inputText = resourcePackInfo.displayName,
                     style = MaterialTheme.typography.titleSmall,
                     maxLines = 1

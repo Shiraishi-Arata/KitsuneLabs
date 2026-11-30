@@ -19,7 +19,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilledTonalButton
@@ -38,11 +37,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.google.gson.JsonSyntaxException
 import com.arata.kitsunelabs.launcher.R
-import com.arata.kitsunelabs.launcher.game.download.assets.utils.getMcmodTitle
+import com.arata.kitsunelabs.launcher.game.download.addon.utils.getMcmodTitle
 import com.arata.kitsunelabs.launcher.game.download.jvm_server.JvmCrashException
 import com.arata.kitsunelabs.launcher.game.download.jvm_server.isProcessStartRefused
 import com.arata.kitsunelabs.launcher.game.version.download.DownloadFailedException
@@ -51,13 +49,15 @@ import com.arata.kitsunelabs.launcher.game.version.mod.RemoteMod
 import com.arata.kitsunelabs.launcher.game.version.mod.isEnabled
 import com.arata.kitsunelabs.launcher.game.version.mod.update.ModUpdater
 import com.arata.kitsunelabs.launcher.game.version.mod.update.SelectableModManifest
+import com.arata.kitsunelabs.launcher.ui.components.AppAlertDialog
+import com.arata.kitsunelabs.launcher.ui.components.AppDialog
 import com.arata.kitsunelabs.launcher.ui.components.MarqueeText
 import com.arata.kitsunelabs.launcher.ui.components.ProgressDialog
 import com.arata.kitsunelabs.launcher.ui.components.SimpleAlertDialog
 import com.arata.kitsunelabs.launcher.ui.components.fadeEdge
 import com.arata.kitsunelabs.launcher.ui.components.rememberDialogMaxHeight
 import com.arata.kitsunelabs.launcher.ui.components.verticalScrollWithBar
-import com.arata.kitsunelabs.launcher.ui.screens.content.download.assets.elements.AssetsIcon
+import com.arata.kitsunelabs.launcher.ui.screens.content.download.addon.elements.AddonIcon
 import com.arata.kitsunelabs.launcher.ui.screens.content.elements.TitleTaskFlowDialog
 import com.arata.kitsunelabs.launcher.ui.screens.content.versions.elements.ModStateFilter.All
 import com.arata.kitsunelabs.launcher.ui.screens.content.versions.elements.ModStateFilter.Disabled
@@ -191,7 +191,7 @@ fun ModsUpdateOperation(
             val dismiss = {
                 changeOperation(ModsUpdateOperation.None)
             }
-            AlertDialog(
+            AppAlertDialog(
                 onDismissRequest = dismiss,
                 title = {
                     Text(text = stringResource(R.string.mods_update_failed))
@@ -258,7 +258,7 @@ private fun ModsUpdateListDialog(
     onCancel: () -> Unit,
     onConfirm: () -> Unit
 ) {
-    Dialog(
+    AppDialog(
         onDismissRequest = {}
     ) {
         BoxWithConstraints(
@@ -371,7 +371,7 @@ private fun ModsUpdateEntryItem(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                AssetsIcon(
+                AddonIcon(
                     modifier = Modifier.clip(shape = RoundedCornerShape(12.dp)),
                     size = 52.dp,
                     iconUrl = data.project.iconUrl

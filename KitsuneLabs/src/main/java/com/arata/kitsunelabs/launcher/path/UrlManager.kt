@@ -3,6 +3,7 @@ package com.arata.kitsunelabs.launcher.path
 import com.arata.kitsunelabs.launcher.BuildConfig
 import com.arata.kitsunelabs.launcher.BuildKeys
 import com.arata.kitsunelabs.launcher.utils.network.ResilientDns
+import com.arata.kitsunelabs.launcher.utils.network.TLSSecurity
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.okhttp.OkHttp
 import io.ktor.client.plugins.HttpTimeout
@@ -22,7 +23,7 @@ import okhttp3.RequestBody
 import java.util.concurrent.TimeUnit
 
 val URL_USER_AGENT: String = "${BuildKeys.LAUNCHER_SHORT_NAME}/Android_${BuildConfig.VERSION_NAME}"
-val TIME_OUT = TimeUnit.SECONDS.toMillis(30L)
+val TIME_OUT = TimeUnit.SECONDS.toMillis(10L)
 
 const val HOST_CURSEFORGE_API = "api.curseforge.com"
 const val CURSEFORGE_CDN_SUFFIX = "forgecdn.net"
@@ -101,6 +102,17 @@ val GLOBAL_JSON = Json {
     coerceInputValues = true
 }
 
+/**
+ * Coil 图片加载使用的 Ktor 客户端
+ */
+val IMAGE_LOADER_CLIENT: HttpClient by lazy {
+    HttpClient(OkHttp) {
+        engine {
+            preconfigured = createOkHttpClientBuilder().build()
+        }
+    }
+}
+
 val GLOBAL_CLIENT = HttpClient(OkHttp) {
     install(HttpTimeout) {
         requestTimeoutMillis = TIME_OUT
@@ -144,6 +156,7 @@ fun createRequestBuilder(url: String, body: RequestBody?): Request.Builder {
 fun createOkHttpClientBuilder(action: (OkHttpClient.Builder) -> Unit = { }): OkHttpClient.Builder {
     return OkHttpClient.Builder()
         .dns(ResilientDns) //系统 DNS 解析失败时，自动回退到 DoH 解析
+        .sslSocketFactory(TLSSecurity.sslSocketFactory, TLSSecurity.trustManager)
         .protocols(listOf(Protocol.HTTP_1_1))
         .callTimeout(TIME_OUT, TimeUnit.MILLISECONDS)
         .addInterceptor(CURSEFORGE_INTERCEPTOR)
@@ -170,6 +183,7 @@ private fun buildDownloadClient(
 ): OkHttpClient {
     return OkHttpClient.Builder()
         .dns(ResilientDns) //系统 DNS 解析失败时，自动回退到 DoH 解析
+        .sslSocketFactory(TLSSecurity.sslSocketFactory, TLSSecurity.trustManager)
         .apply { allowedProtocols?.let { protocols(it) } } //不指定时默认协商 h2：单条多路复用连接承载海量小请求
         .connectionPool(ConnectionPool(64, 5, TimeUnit.MINUTES))
         .connectTimeout(15, TimeUnit.SECONDS)

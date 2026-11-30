@@ -31,10 +31,10 @@ import com.arata.kitsunelabs.launcher.utils.logging.Logger
 import com.arata.kitsunelabs.launcher.utils.network.toLocal
 import com.arata.kitsunelabs.launcher.viewmodel.ErrorViewModel
 import io.ktor.client.plugins.HttpRequestTimeoutException
-import io.ktor.client.plugins.ResponseException as KtorResponseException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withContext
 import okhttp3.Request
 import okhttp3.Response
 import org.json.JSONObject
@@ -45,6 +45,7 @@ import java.util.Locale
 import java.util.Objects
 import java.util.UUID
 import kotlin.coroutines.CoroutineContext
+import io.ktor.client.plugins.ResponseException as KtorResponseException
 
 private const val TAG = "AccountUtils"
 
@@ -85,7 +86,9 @@ fun isMicrosoftLogging() = TaskSystem.containsTask(MICROSOFT_LOGGING_TASK)
 
 fun microsoftLogin(
     context: Context,
+    useSystemBrowser: Boolean,
     toWeb: (url: String) -> Unit,
+    toSystemBrowser: (url: String) -> Unit,
     backToMain: () -> Unit,
     checkIfInWebScreen: () -> Boolean,
     updateOperation: (MicrosoftLoginOperation) -> Unit,
@@ -102,28 +105,41 @@ fun microsoftLogin(
             task.updateMessage(androidText(R.string.account_microsoft_fetch_device_code))
             val deviceCode = fetchDeviceCodeResponse(coroutineContext)
             Logger.debug(TAG, "Device code received, verification url: ${deviceCode.verificationUrl}, expires in ${deviceCode.expiresIn}s")
-            copyText(COPY_LABEL_DEVICE_CODE, deviceCode.userCode, context, false)
+            withContext(Dispatchers.Main) {
+                copyText(COPY_LABEL_DEVICE_CODE, deviceCode.userCode, context, false)
+            }
             showToast(
                 androidText(R.string.account_microsoft_coped_device_code, deviceCode.userCode),
                 Toast.LENGTH_SHORT
             )
-            toWeb(deviceCode.verificationUrl)
+            if (useSystemBrowser) {
+                toSystemBrowser(deviceCode.verificationUrl)
+            } else {
+                toWeb(deviceCode.verificationUrl)
+            }
             task.updateProgress(-1f)
             task.updateMessage(androidText(R.string.account_microsoft_get_token, deviceCode.userCode))
             val tokenResponse = getTokenResponse(deviceCode, coroutineContext) { time ->
-                (!checkIfInWebScreen()).also { exit ->
-                    if (exit && time > 0) {
-                        //如果已退出网页，则视为用户想要退出登录
-                        //弹出提示
-                        Logger.debug(TAG, "User left the web page during device code polling")
-                        showToast(
-                            androidText(R.string.account_microsoft_exit_by_user),
-                            Toast.LENGTH_LONG
-                        )
+                if (useSystemBrowser) {
+                    //验证在系统浏览器中进行
+                    false
+                } else {
+                    (!checkIfInWebScreen()).also { exit ->
+                        if (exit && time > 0) {
+                            //如果已退出网页，则视为用户想要退出登录
+                            //弹出提示
+                            Logger.debug(TAG, "User left the web page during device code polling")
+                            showToast(
+                                androidText(R.string.account_microsoft_exit_by_user),
+                                Toast.LENGTH_LONG
+                            )
+                        }
                     }
                 }
             }
-            backToMain()
+            if (!useSystemBrowser) {
+                backToMain()
+            }
             val account = microsoftAuth(
                 AuthType.Access,
                 tokenResponse.refreshToken,
@@ -457,6 +473,13 @@ private fun addHttpsIfMissing(baseUrl: String): String {
     return if (!baseUrl.startsWith("http://", true) && !baseUrl.startsWith("https://")) {
         "https://$baseUrl".lowercase(Locale.ROOT)
     } else baseUrl.lowercase(Locale.ROOT)
+}
+
+/**
+ * 从统一通行证服务器URL中截取服务器ID
+ */
+fun getPassportServerId(url: String): String {
+    return url.replace("https://auth.mc-user.com:233/", "").trimEnd('/')
 }
 
 /**

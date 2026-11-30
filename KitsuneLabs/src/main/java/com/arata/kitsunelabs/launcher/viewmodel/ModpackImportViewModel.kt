@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -30,12 +29,13 @@ import com.arata.kitsunelabs.launcher.game.download.modpack.install.UnsupportedP
 import com.arata.kitsunelabs.launcher.game.download.modpack.platform.PackPlatform
 import com.arata.kitsunelabs.launcher.game.version.download.DownloadFailedException
 import com.arata.kitsunelabs.launcher.game.version.installed.VersionsManager
+import com.arata.kitsunelabs.launcher.ui.components.AppAlertDialog
 import com.arata.kitsunelabs.launcher.ui.components.MarqueeText
 import com.arata.kitsunelabs.launcher.ui.components.SimpleAlertDialog
 import com.arata.kitsunelabs.launcher.ui.components.fadeEdge
 import com.arata.kitsunelabs.launcher.ui.components.verticalScrollWithBar
 import com.arata.kitsunelabs.launcher.ui.screens.content.download.ModpackVersionNameDialog
-import com.arata.kitsunelabs.launcher.ui.screens.content.download.assets.elements.PackIdentifier
+import com.arata.kitsunelabs.launcher.ui.screens.content.download.addon.elements.PackIdentifier
 import com.arata.kitsunelabs.launcher.ui.screens.content.elements.TitleTaskFlowDialog
 import com.arata.kitsunelabs.launcher.utils.logging.Logger
 import io.ktor.client.plugins.HttpRequestTimeoutException
@@ -217,7 +217,7 @@ fun ModpackImportOperation(
             }
         }
         is ModpackImportOperation.NotSupport -> {
-            AlertDialog(
+            AppAlertDialog(
                 onDismissRequest = {},
                 title = {
                     Text(text = stringResource(R.string.import_modpack_not_supported_title))
@@ -285,7 +285,7 @@ fun ModpackImportOperation(
             val dismiss = {
                 changeOperation(ModpackImportOperation.None)
             }
-            AlertDialog(
+            AppAlertDialog(
                 onDismissRequest = dismiss,
                 title = {
                     Text(text = stringResource(R.string.import_modpack_failed_title))

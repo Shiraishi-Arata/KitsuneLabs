@@ -54,7 +54,6 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.arata.kitsunelabs.launcher.R
@@ -67,6 +66,7 @@ import com.arata.kitsunelabs.launcher.coroutine.TaskStage
 import com.arata.kitsunelabs.launcher.coroutine.TitledTask
 import com.arata.kitsunelabs.launcher.ui.AndroidStringText
 import com.arata.kitsunelabs.launcher.ui.androidText
+import com.arata.kitsunelabs.launcher.ui.components.AppDialog
 import com.arata.kitsunelabs.launcher.ui.components.IconTextButton
 import com.arata.kitsunelabs.launcher.ui.components.MarqueeText
 import com.arata.kitsunelabs.launcher.ui.components.TaskLogCard
@@ -147,7 +147,8 @@ fun SortByDropdownMenu(
     currentEnum: SortByEnum,
     onEnumChanged: (SortByEnum) -> Unit,
     isAscending: Boolean,
-    onToggleSortOrder: () -> Unit
+    onToggleSortOrder: () -> Unit,
+    enabled: Boolean = true,
 ) {
     DropdownMenu(
         expanded = expanded,
@@ -160,6 +161,7 @@ fun SortByDropdownMenu(
                 onClick = {
                     onEnumChanged(item)
                 },
+                enabled = enabled,
                 trailingIcon = if (item == currentEnum) {
                     {
                         IconButton(
@@ -254,7 +256,8 @@ fun ImportMultipleFileButton(
     progressUris: (uris: List<Uri>) -> Unit,
     modifier: Modifier = Modifier,
     painter: Painter = painterResource(R.drawable.ic_add),
-    text: String = stringResource(R.string.generic_import)
+    text: String = stringResource(R.string.generic_import),
+    enabled: Boolean = true,
 ) {
     val launcher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.GetMultipleContents()
@@ -270,7 +273,8 @@ fun ImportMultipleFileButton(
             launcher.launch(extension.extensionToMimeType())
         },
         painter = painter,
-        text = text
+        text = text,
+        enabled = enabled,
     )
 }
 
@@ -341,7 +345,7 @@ fun TitleTaskFlowDialog(
     onCancel: () -> Unit = {},
     logOutput: TaskLogOutput? = null
 ) {
-    Dialog(
+    AppDialog(
         onDismissRequest = {},
         properties = DialogProperties(
             dismissOnClickOutside = false,
@@ -433,7 +437,7 @@ private fun TaskFlowListColumn(
                 .weight(1f, fill = false),
             state = scrollState
         ) {
-            items(tasks) { task ->
+            items(tasks, key = { it.task.id }) { task ->
                 InstallingTaskItem(
                     modifier = Modifier
                         .fillMaxWidth()

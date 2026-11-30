@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -32,7 +31,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextDecoration
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
@@ -42,6 +40,7 @@ import com.arata.kitsunelabs.launcher.R
 import com.arata.kitsunelabs.launcher.game.plugin.ApkPlugin
 import com.arata.kitsunelabs.launcher.game.plugin.PluginLoader
 import com.arata.kitsunelabs.launcher.game.plugin.appCacheIcon
+import com.arata.kitsunelabs.launcher.launcherName
 import com.arata.kitsunelabs.launcher.library.LibraryInfo
 import com.arata.kitsunelabs.launcher.library.libraryData
 import com.arata.kitsunelabs.launcher.path.URL_COMMUNITY
@@ -52,6 +51,7 @@ import com.arata.kitsunelabs.launcher.path.URL_WEBLATE
 import com.arata.kitsunelabs.launcher.ui.base.BaseScreen
 import com.arata.kitsunelabs.launcher.ui.components.AnimatedLazyColumn
 import com.arata.kitsunelabs.launcher.ui.components.CardTitleLayout
+import com.arata.kitsunelabs.launcher.ui.components.animated
 import com.arata.kitsunelabs.launcher.ui.screens.NestedNavKey
 import com.arata.kitsunelabs.launcher.ui.screens.NormalNavKey
 import com.arata.kitsunelabs.launcher.ui.screens.TitledNavKey
@@ -59,6 +59,7 @@ import com.arata.kitsunelabs.launcher.ui.screens.content.settings.layouts.CardPo
 import com.arata.kitsunelabs.launcher.ui.screens.content.settings.layouts.SettingsCard
 import com.arata.kitsunelabs.launcher.ui.theme.itemColor
 import com.arata.kitsunelabs.launcher.ui.theme.onItemColor
+import com.movtery.petlib.R as PetLibR
 
 @Composable
 fun AboutInfoScreen(
@@ -66,6 +67,7 @@ fun AboutInfoScreen(
     settingsScreenKey: TitledNavKey?,
     mainScreenKey: TitledNavKey?,
     checkUpdate: () -> Unit,
+    onViewSponsors: () -> Unit,
     openLicense: (raw: Int) -> Unit,
     openLink: (url: String) -> Unit
 ) {
@@ -77,13 +79,15 @@ fun AboutInfoScreen(
             modifier = Modifier.fillMaxSize(),
             isVisible = isVisible,
             contentPadding = PaddingValues(all = 12.dp)
-        ) { scope ->
-            animatedItem(scope) { yOffset ->
+        ) {
+            animatedItem { ctx ->
                 ChunkLayout(
-                    modifier = Modifier.offset { IntOffset(x = 0, y = yOffset.roundToPx()) },
+                    modifier = Modifier.animated(ctx),
                     title = stringResource(R.string.about_launcher_title)
                 ) {
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        val launcherName = remember { launcherName() }
+
                         ButtonIconItem(
                             icon = painterResource(R.drawable.ic_launcher_logo),
                             title = BuildKeys.LAUNCHER_NAME,
@@ -107,7 +111,7 @@ fun AboutInfoScreen(
                             title = stringResource(R.string.about_launcher_maintainer_title),
                             text = stringResource(
                                 R.string.about_launcher_maintainer_text,
-                                BuildKeys.LAUNCHER_NAME
+                                launcherName
                             ),
                             button = {
                                 Button(
@@ -128,12 +132,27 @@ fun AboutInfoScreen(
                 }
             }
 
-            animatedItem(scope) { yOffset ->
+            animatedItem { ctx ->
                 ChunkLayout(
-                    modifier = Modifier.offset { IntOffset(x = 0, y = yOffset.roundToPx()) },
+                    modifier = Modifier.animated(ctx),
                     title = stringResource(R.string.about_acknowledgements_title)
                 ) {
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        val launcherName = remember { launcherName() }
+
+                        ButtonIconItem(
+                            icon = painterResource(R.drawable.img_sponsor),
+                            title = stringResource(R.string.about_sponsors_title),
+                            text = stringResource(R.string.about_sponsors_summary, launcherName),
+                            button = {
+                                Button(
+                                    onClick = onViewSponsors
+                                ) {
+                                    Text(text = stringResource(R.string.generic_view))
+                                }
+                            }
+                        )
+
                         ButtonIconItem(
                             icon = painterResource(R.drawable.img_avatar_bangbang93),
                             title = "bangbang93",
@@ -179,6 +198,13 @@ fun AboutInfoScreen(
                             }
                         )
                         LinkIconItem(
+                            icon = painterResource(R.drawable.img_platform_modrinth),
+                            title = "Modrinth App",
+                            text = stringResource(R.string.about_acknowledgements_modrinth_text, BuildKeys.LAUNCHER_SHORT_NAME),
+                            openLicense = { openLicense(PetLibR.raw.modrinth_license) },
+                            openLink = { openLink("https://github.com/modrinth/code") },
+                        )
+                        LinkIconItem(
                             icon = painterResource(R.drawable.img_launcher_pcl2),
                             title = "Plain Craft Launcher 2",
                             text = stringResource(R.string.about_acknowledgements_pcl_text, BuildKeys.LAUNCHER_SHORT_NAME),
@@ -209,9 +235,9 @@ fun AboutInfoScreen(
             }
 
             //额外依赖库板块
-            animatedItem(scope) { yOffset ->
+            animatedItem { ctx ->
                 ChunkLayout(
-                    modifier = Modifier.offset { IntOffset(x = 0, y = yOffset.roundToPx()) },
+                    modifier = Modifier.animated(ctx),
                     title = stringResource(R.string.about_library_title)
                 ) {
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -224,9 +250,9 @@ fun AboutInfoScreen(
 
             //已加载插件板块
             PluginLoader.allPlugins.takeIf { it.isNotEmpty() }?.let { allPlugins ->
-                animatedItem(scope) { yOffset ->
+                animatedItem { ctx ->
                     ChunkLayout(
-                        modifier = Modifier.offset { IntOffset(x = 0, y = yOffset.roundToPx()) },
+                        modifier = Modifier.animated(ctx),
                         title = stringResource(R.string.about_plugin_title)
                     ) {
                         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {

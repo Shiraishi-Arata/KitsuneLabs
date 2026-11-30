@@ -29,7 +29,7 @@ import com.arata.kitsunelabs.launcher.ui.screens.main.control_editor.InfoLayoutI
 import com.arata.kitsunelabs.launcher.ui.screens.main.control_editor.InfoLayoutTextItem
 import com.arata.kitsunelabs.launcher.ui.screens.main.control_editor.edit_joystick.JoystickStylePreview
 import com.arata.kitsunelabs.launcher.ui.screens.main.control_editor.edit_joystick.resolveThemeConfig
-import com.arata.kitsunelabs.launcher.utils.string.isNotEmptyOrBlank
+import com.arata.kitsunelabs.launcher.ui.screens.main.control_editor.orUnspecified
 
 /**
  * 为摇杆控件选择外观
@@ -107,7 +107,7 @@ private fun ChoseStyleItem(
 
             MarqueeText(
                 modifier = Modifier.fillMaxWidth(),
-                text = style.name.takeIf { it.isNotEmptyOrBlank() } ?: stringResource(R.string.generic_unspecified),
+                text = style.name.orUnspecified(),
                 textAlign = TextAlign.Center
             )
 

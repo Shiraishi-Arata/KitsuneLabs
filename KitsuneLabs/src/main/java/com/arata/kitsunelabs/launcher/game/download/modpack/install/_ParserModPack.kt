@@ -1,7 +1,7 @@
 package com.arata.kitsunelabs.launcher.game.download.modpack.install
 
 import com.arata.kitsunelabs.launcher.coroutine.Task
-import com.arata.kitsunelabs.launcher.game.download.assets.platform.Platform
+import com.arata.kitsunelabs.launcher.game.download.addon.platform.Platform
 import com.arata.kitsunelabs.launcher.game.download.modpack.platform.AbstractPack
 import com.arata.kitsunelabs.launcher.game.download.modpack.platform.curseforge.CurseForgeManifest
 import com.arata.kitsunelabs.launcher.game.download.modpack.platform.curseforge.CurseForgePack

@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -37,7 +36,6 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.state.ToggleableState
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.arata.kitsunelabs.launcher.R
@@ -45,10 +43,11 @@ import com.arata.kitsunelabs.launcher.game.version.export.data.FileSelectionData
 import com.arata.kitsunelabs.launcher.game.version.export.data.Selected
 import com.arata.kitsunelabs.launcher.game.version.installed.Version
 import com.arata.kitsunelabs.launcher.ui.base.BaseScreen
+import com.arata.kitsunelabs.launcher.ui.components.animated
+import com.arata.kitsunelabs.launcher.ui.components.rememberAnimatedContext
 import com.arata.kitsunelabs.launcher.ui.screens.NestedNavKey
 import com.arata.kitsunelabs.launcher.ui.screens.NormalNavKey
 import com.arata.kitsunelabs.launcher.ui.screens.TitledNavKey
-import com.arata.kitsunelabs.launcher.utils.animation.swapAnimateDpAsState
 
 /**
  * 选择要导出的文件
@@ -78,15 +77,12 @@ fun ExportSelectFilesScreen(
         ),
         Triple(NormalNavKey.VersionExports.SelectFiles, exportScreenKey, false)
     ) { isVisible ->
-        val yOffset by swapAnimateDpAsState(
-            targetValue = (-40).dp,
-            swapIn = isVisible
-        )
+        val ctx = rememberAnimatedContext(isVisible = isVisible)
 
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .offset { IntOffset(x = 0, y = yOffset.roundToPx()) },
+                .animated(ctx),
             contentAlignment = Alignment.BottomEnd
         ) {
             //文件选择区域

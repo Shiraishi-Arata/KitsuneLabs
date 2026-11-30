@@ -1,10 +1,11 @@
 package com.arata.kitsunelabs.launcher.ui.screens
 
 import com.arata.kitsunelabs.launcher.R
-import com.arata.kitsunelabs.launcher.game.download.assets.platform.Platform
-import com.arata.kitsunelabs.launcher.game.download.assets.platform.PlatformClasses
+import com.arata.kitsunelabs.launcher.game.download.addon.platform.Platform
+import com.arata.kitsunelabs.launcher.game.download.addon.platform.PlatformClasses
 import com.arata.kitsunelabs.launcher.game.version.installed.Version
 import com.arata.kitsunelabs.launcher.ui.androidText
+import com.arata.kitsunelabs.launcher.ui.screens.splash.SplashOperation
 import kotlinx.serialization.Contextual
 import kotlinx.serialization.Serializable
 
@@ -15,7 +16,7 @@ sealed interface NestedNavKey {
     /** 启动屏幕 */
     @Serializable class Splash : BackStackNavKey<TitledNavKey>() {
         init {
-            backStack.addIfEmpty(NormalNavKey.UnpackDeps)
+            backStack.addIfEmpty(SplashOperation.Loading)
         }
     }
     /** 主屏幕 */
@@ -112,7 +113,7 @@ sealed interface NestedNavKey {
     }
     /** 查看Addons资源信息屏幕 */
     @Serializable
-    class AssetInfo(
+    class AddonInfo(
         val platform: Platform,
         val projectId: String,
         val classes: PlatformClasses
@@ -121,7 +122,7 @@ sealed interface NestedNavKey {
     ) {
         init {
             backStack.addIfEmpty(
-                NormalNavKey.DownloadAssets(platform, projectId, classes)
+                NormalNavKey.DownloadAddon(platform, projectId, classes)
             )
         }
     }

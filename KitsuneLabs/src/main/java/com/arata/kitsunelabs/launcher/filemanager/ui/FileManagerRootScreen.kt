@@ -1,6 +1,5 @@
 package com.arata.kitsunelabs.launcher.filemanager.ui
 
-import androidx.activity.ExperimentalActivityApi
 import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
@@ -33,15 +32,17 @@ import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.ui.NavDisplay
 import com.arata.kitsunelabs.launcher.R
-import com.arata.kitsunelabs.launcher.filemanager.ui.components.FmAlertDialog
+import com.arata.kitsunelabs.launcher.filemanager.logic.task.TaskProgress
 import com.arata.kitsunelabs.launcher.filemanager.ui.dialogs.FmProgressDialog
 import com.arata.kitsunelabs.launcher.filemanager.ui.theme.FmAnimations
 import com.arata.kitsunelabs.launcher.filemanager.ui.theme.fmBackgroundColor
 import com.arata.kitsunelabs.launcher.filemanager.ui.theme.fmOnBackgroundColor
 import com.arata.kitsunelabs.launcher.filemanager.viewmodel.FileManagerViewModel
 import com.arata.kitsunelabs.launcher.filemanager.viewmodel.FmInitState
+import com.arata.kitsunelabs.launcher.ui.components.SimpleAlertDialog
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
@@ -76,7 +77,6 @@ sealed interface FmNavKey : NavKey {
  * @param onExit 退出文件管理器的回调
  * @param onToggleOrientation 横竖屏切换回调
  */
-@OptIn(ExperimentalActivityApi::class)
 @Composable
 fun FileManagerRootScreen(
     initResult: FileManagerInitResult,
@@ -252,7 +252,7 @@ fun FileManagerRootScreen(
 
                     // 错误对话框
                     errorMessage?.let { message ->
-                        FmAlertDialog(
+                        SimpleAlertDialog(
                             title = stringResource(R.string.generic_error),
                             text = message,
                             onDismiss = { errorMessage = null }
@@ -260,16 +260,30 @@ fun FileManagerRootScreen(
                     }
 
                     // 进度弹窗
-                    val progress = uiState.taskProgress
-                    if (progress != null && progress.kind.shouldShowProgressDialog) {
-                        FmProgressDialog(
-                            progress = progress,
-                            onCancel = { vm.cancelCurrentTask() }
-                        )
-                    }
+                    FmProgressDialogHost(
+                        progress = vm.taskProgress,
+                        onCancel = { vm.cancelCurrentTask() }
+                    )
                 }
             }
         }
+    }
+}
+
+/**
+ * 收集任务进度并按需显示进度弹窗，进度更新只重组此组件自身
+ */
+@Composable
+private fun FmProgressDialogHost(
+    progress: StateFlow<TaskProgress?>,
+    onCancel: () -> Unit
+) {
+    val state = progress.collectAsStateWithLifecycle().value
+    if (state != null && state.kind.shouldShowProgressDialog) {
+        FmProgressDialog(
+            progress = state,
+            onCancel = onCancel
+        )
     }
 }
 

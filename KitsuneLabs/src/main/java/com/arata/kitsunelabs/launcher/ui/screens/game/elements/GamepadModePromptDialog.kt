@@ -28,11 +28,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.arata.kitsunelabs.launcher.R
-import com.arata.kitsunelabs.launcher.setting.AllSettings
+import com.arata.kitsunelabs.launcher.setting.ControlSettings
 import com.arata.kitsunelabs.launcher.setting.enums.GamepadInputMode
+import com.arata.kitsunelabs.launcher.ui.components.AppDialog
 import com.arata.kitsunelabs.launcher.ui.components.rememberDialogMaxHeight
 import com.arata.kitsunelabs.launcher.ui.theme.cardColor
 import com.arata.kitsunelabs.launcher.ui.theme.onCardColor
@@ -47,10 +47,10 @@ fun GamepadModePromptDialog(
 ) {
     if (!visible) return
     var selected by remember {
-        mutableStateOf(AllSettings.gamepadInputMode.state)
+        mutableStateOf(ControlSettings.gamepadInputMode.flow.value)
     }
 
-    Dialog(
+    AppDialog(
         onDismissRequest = {},
         properties = DialogProperties(
             dismissOnBackPress = false,

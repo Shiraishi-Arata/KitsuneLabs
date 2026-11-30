@@ -1,7 +1,6 @@
 package com.arata.kitsunelabs.launcher.ui.components
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
@@ -37,7 +36,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.arata.kitsunelabs.launcher.R
-import com.arata.kitsunelabs.launcher.setting.AllSettings
+import com.arata.kitsunelabs.launcher.setting.LauncherSettings
 import com.arata.kitsunelabs.launcher.ui.screens.content.elements.backgroundGlass
 import com.arata.kitsunelabs.launcher.ui.theme.itemColor
 import com.arata.kitsunelabs.launcher.ui.theme.onItemColor
@@ -51,7 +50,7 @@ fun ScalingLabel(
     shape: Shape = MaterialTheme.shapes.extraLarge,
     color: Color = itemColor(influencedByBackground),
     contentColor: Color = onItemColor(),
-    blur: Int = AllSettings.backgroundBlur.state,
+    blur: Int = LauncherSettings.backgroundBlur.state,
 ) {
     val scale = remember { Animatable(initialValue = 0.95f) }
     LaunchedEffect(Unit) {
@@ -142,10 +141,7 @@ fun LittleTextLabel(
     ) {
         Text(
             modifier = Modifier
-                .then(
-                    if (singleLine) Modifier.basicMarquee(Int.MAX_VALUE)
-                    else Modifier
-                )
+                .let { if (singleLine) it.marquee() else it }
                 .padding(horizontal = 4.dp, vertical = 2.dp),
             text = text,
             style = textStyle,

@@ -17,7 +17,6 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.LocalTextSelectionColors
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
@@ -48,7 +47,8 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.arata.kitsunelabs.launcher.setting.AllSettings
+import com.arata.kitsunelabs.launcher.setting.LauncherSettings
+import com.arata.kitsunelabs.launcher.ui.screens.content.elements.DisabledAlpha
 import com.arata.kitsunelabs.launcher.ui.screens.content.elements.backgroundGlass
 import com.arata.kitsunelabs.launcher.ui.theme.cardColor
 import com.arata.kitsunelabs.launcher.ui.theme.onCardColor
@@ -64,17 +64,18 @@ fun SimpleTextInputField(
     color: Color = cardColor(influencedByBackground),
     contentColor: Color = onCardColor(),
     shape: Shape = RoundedCornerShape(percent = 50),
-    blur: Int = AllSettings.backgroundBlur.state,
+    blur: Int = LauncherSettings.backgroundBlur.state,
     contextPadding: PaddingValues = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
     textStyle: TextStyle = TextStyle(color = contentColor).copy(fontSize = 12.sp),
     cursorBrush: Brush = SolidColor(LocalTextSelectionColors.current.handleColor),
     singleLine: Boolean = false,
     imePanEnabled: Boolean = true,
+    enabled: Boolean = true,
 ) {
     Surface(
         modifier = if (imePanEnabled) modifier.imePanAnchor() else modifier,
         color = color,
-        contentColor = contentColor,
+        contentColor = if (enabled) contentColor else contentColor.copy(alpha = DisabledAlpha),
         shape = shape
     ) {
         val focusManager = LocalFocusManager.current
@@ -110,7 +111,8 @@ fun SimpleTextInputField(
                     }
                     innerTextField()
                 }
-            }
+            },
+            enabled = enabled,
         )
     }
 }
@@ -243,7 +245,6 @@ fun SmallOutlinedEditField(
     )
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun OwnOutlinedTextField(
     value: String,

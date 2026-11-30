@@ -6,7 +6,7 @@ import com.arata.kitsunelabs.launcher.R
 import com.arata.kitsunelabs.launcher.game.plugin.ApkPlugin
 import com.arata.kitsunelabs.launcher.game.plugin.ApkPluginManager
 import com.arata.kitsunelabs.launcher.game.plugin.cacheAppIcon
-import com.arata.kitsunelabs.launcher.setting.AllSettings
+import com.arata.kitsunelabs.launcher.setting.RendererSettings
 
 /**
  * FCL 驱动器插件
@@ -28,10 +28,10 @@ object DriverPluginManager: ApkPluginManager() {
         val applicationInfo = context.applicationInfo
         driverList.add(
             Driver(
-                id = AllSettings.vulkanDriver.defaultValue,
+                id = RendererSettings.vulkanDriver.defaultValue,
                 appName = "",
                 appVersion = "",
-                name = "Turnip",
+                name = "Turnip 24.3.4",
                 path = applicationInfo.nativeLibraryDir,
                 isLauncher = true
             )

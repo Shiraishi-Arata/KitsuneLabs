@@ -21,9 +21,9 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.arata.kitsunelabs.launcher.R
-import com.arata.kitsunelabs.launcher.filemanager.ui.components.FmAlertDialog
 import com.arata.kitsunelabs.launcher.filemanager.ui.components.FmEditDialog
 import com.arata.kitsunelabs.launcher.filemanager.ui.theme.fmErrorColor
+import com.arata.kitsunelabs.launcher.ui.components.SimpleAlertDialog
 
 /**
  * 解压设置对话框。
@@ -39,7 +39,7 @@ fun FmExtractDialog(
 ) {
     var independent by remember { mutableStateOf(true) }
 
-    FmAlertDialog(
+    SimpleAlertDialog(
         title = stringResource(R.string.fm_extract),
         text = {
             Column(
@@ -66,7 +66,8 @@ fun FmExtractDialog(
         },
         confirmText = stringResource(R.string.fm_extract),
         onConfirm = { onConfirm(independent) },
-        onDismiss = onDismiss
+        onCancel = onDismiss,
+        onDismissRequest = onDismiss
     )
 }
 

@@ -1,6 +1,5 @@
 package com.arata.kitsunelabs.launcher.ui.screens.content.elements
 
-import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -24,13 +23,14 @@ import androidx.compose.ui.unit.dp
 import com.arata.kitsunelabs.launcher.R
 import com.arata.kitsunelabs.launcher.ui.components.MarqueeText
 import com.arata.kitsunelabs.launcher.ui.components.SimpleEditDialog
+import com.arata.kitsunelabs.launcher.ui.components.marquee
 import com.arata.kitsunelabs.launcher.utils.file.InvalidFilenameException
 import com.arata.kitsunelabs.launcher.utils.file.checkFilenameValidity
 import com.arata.kitsunelabs.launcher.utils.file.formatFileSize
 import com.arata.kitsunelabs.launcher.utils.formatDate
 import org.apache.commons.io.FileUtils
 import java.io.File
-import java.util.Date
+import java.util.*
 
 @Composable
 fun BaseFileItem(
@@ -65,7 +65,7 @@ fun BaseFileItem(
                 style = MaterialTheme.typography.labelMedium
             )
             Row(
-                modifier = Modifier.basicMarquee(Int.MAX_VALUE),
+                modifier = Modifier.marquee(),
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 val date = Date(file.lastModified())

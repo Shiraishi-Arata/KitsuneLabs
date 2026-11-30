@@ -22,7 +22,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.arata.kitsunelabs.launcher.R
-import com.arata.kitsunelabs.launcher.setting.AllSettings
+import com.arata.kitsunelabs.launcher.setting.LauncherSettings
 import com.arata.kitsunelabs.launcher.ui.screens.content.settings.layouts.CardPosition
 import com.arata.kitsunelabs.launcher.ui.screens.content.settings.layouts.rememberSettingsCardShape
 
@@ -49,7 +49,7 @@ fun WarningCard(
     outerShapeSize: Dp = 12.dp,
     innerShapeSize: Dp = 4.dp,
     influencedByBackground: Boolean = true,
-    blur: Int = AllSettings.backgroundBlur.state,
+    blur: Int = LauncherSettings.backgroundBlur.state,
     containerColor: Color = influencedByBackgroundColor(
         color = MaterialTheme.colorScheme.secondaryContainer,
         enabled = influencedByBackground

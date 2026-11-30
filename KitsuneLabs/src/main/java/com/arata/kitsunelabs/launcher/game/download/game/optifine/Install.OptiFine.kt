@@ -11,14 +11,17 @@ import com.arata.kitsunelabs.launcher.coroutine.TaskLogOutput
 import com.arata.kitsunelabs.launcher.coroutine.withTaskLogOutput
 import com.arata.kitsunelabs.launcher.game.addons.modloader.ModLoader
 import com.arata.kitsunelabs.launcher.game.addons.modloader.optifine.OptiFineVersion
+import com.arata.kitsunelabs.launcher.game.download.game.GameLibDownloader
 import com.arata.kitsunelabs.launcher.game.download.game.isOldVersion
 import com.arata.kitsunelabs.launcher.game.download.jvm_server.runJvmRetryRuntimes
 import com.arata.kitsunelabs.launcher.game.download.jvm_server.stopAllNonMainProcesses
+import com.arata.kitsunelabs.launcher.game.version.download.BaseMinecraftDownloader
 import com.arata.kitsunelabs.launcher.game.version.download.parseTo
 import com.arata.kitsunelabs.launcher.game.versioninfo.models.GameManifest
 import com.arata.kitsunelabs.launcher.path.LibPath
 import com.arata.kitsunelabs.launcher.ui.androidText
 import com.arata.kitsunelabs.launcher.utils.GSON
+import com.arata.kitsunelabs.launcher.utils.file.ensureDirectory
 import com.arata.kitsunelabs.launcher.utils.file.ensureParentDirectory
 import com.arata.kitsunelabs.launcher.utils.file.extractEntryToFile
 import com.arata.kitsunelabs.launcher.utils.file.readText
@@ -57,6 +60,7 @@ fun isMinecraft17Plus(version: String): Boolean {
 }
 
 fun getOptiFineInstallTask(
+    downloader: BaseMinecraftDownloader,
     tempGameDir: File,
     tempMinecraftDir: File,
     tempInstallerJar: File,
@@ -129,14 +133,21 @@ fun getOptiFineInstallTask(
             val tempOfFolder = File(tempVersionFolder, optifineVersion.version)
             val tempOfJson = File(tempOfFolder, "${optifineVersion.version}.json")
             val tempMcJson = File(tempVersionFolder, "${optifineVersion.inherit}/${optifineVersion.inherit}.json")
-            tempOfJson.writeText(
-                createOptiFineJson(
-                    vanillaJson = tempMcJson,
-                    optifineVersion = optifineVersion,
-                    mavenVersion = mavenVersion,
-                    launchWrapperLibs = launchWrapperLibs
-                )
+            val optiFineJson = createOptiFineJson(
+                vanillaJson = tempMcJson,
+                optifineVersion = optifineVersion,
+                mavenVersion = mavenVersion,
+                launchWrapperLibs = launchWrapperLibs
             )
+            tempOfJson.writeText(optiFineJson)
+
+            //补全 OptiFine 组件依赖的类库（如旧版本依赖的 launchwrapper）
+            val libDownloader = GameLibDownloader(
+                downloader = downloader,
+                gameJson = optiFineJson
+            )
+            libDownloader.schedule(task, tempLibrariesFolder.ensureDirectory(), false)
+            libDownloader.download(task)
         }
     )
 }

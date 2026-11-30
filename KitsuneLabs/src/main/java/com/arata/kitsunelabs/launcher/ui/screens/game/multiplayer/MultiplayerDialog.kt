@@ -45,12 +45,12 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.arata.kitsunelabs.launcher.R
 import com.arata.kitsunelabs.launcher.terracotta.TerracottaState
 import com.arata.kitsunelabs.launcher.terracotta.profile.TerracottaProfile
 import com.arata.kitsunelabs.launcher.ui.AndroidStringText
+import com.arata.kitsunelabs.launcher.ui.components.AppDialog
 import com.arata.kitsunelabs.launcher.ui.components.BackgroundCard
 import com.arata.kitsunelabs.launcher.ui.components.MarqueeText
 import com.arata.kitsunelabs.launcher.ui.components.rememberDialogMaxHeight
@@ -103,7 +103,7 @@ fun MultiplayerDialog(
     onBack: () -> Unit,
     onShowToast: (AndroidStringText) -> Unit = {}
 ) {
-    Dialog(
+    AppDialog(
         onDismissRequest = {},
         properties = DialogProperties(
             usePlatformDefaultWidth = false,

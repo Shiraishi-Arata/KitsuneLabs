@@ -4,7 +4,7 @@ import android.content.Context
 import android.util.Log
 import com.arata.kitsunelabs.launcher.BuildKeys
 import com.arata.kitsunelabs.launcher.path.PathManager
-import com.arata.kitsunelabs.launcher.setting.AllSettings
+import com.arata.kitsunelabs.launcher.setting.LauncherSettings
 import com.arata.kitsunelabs.launcher.utils.file.zipDirectory
 import com.arata.kitsunelabs.launcher.utils.printLauncherInfo
 import kotlinx.coroutines.CoroutineScope
@@ -40,7 +40,7 @@ object Logger : CoroutineScope {
     private val channel = Channel<LogMessage>(Channel.UNLIMITED)
 
     private val logRetentionDays: Int
-        get() = AllSettings.launcherLogRetentionDays.getValue()
+        get() = LauncherSettings.launcherLogRetentionDays.getValue()
 
     private var currentLogFile: File? = null
     private var logWriter: PrintWriter? = null

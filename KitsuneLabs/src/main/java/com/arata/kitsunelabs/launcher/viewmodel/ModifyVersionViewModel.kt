@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
@@ -27,7 +26,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -45,6 +43,8 @@ import com.arata.kitsunelabs.launcher.game.version.download.DownloadFailedExcept
 import com.arata.kitsunelabs.launcher.game.version.installed.Version
 import com.arata.kitsunelabs.launcher.game.version.installed.VersionsManager
 import com.arata.kitsunelabs.launcher.game.version.installed.VersionsManager.isVersionExists
+import com.arata.kitsunelabs.launcher.ui.components.AppAlertDialog
+import com.arata.kitsunelabs.launcher.ui.components.AppDialog
 import com.arata.kitsunelabs.launcher.ui.components.MarqueeText
 import com.arata.kitsunelabs.launcher.ui.components.NotificationCheck
 import com.arata.kitsunelabs.launcher.ui.components.OwnOutlinedTextField
@@ -290,7 +290,7 @@ fun ModifyVersionOperation(
             }
             val nameValid = nameValue.isNotEmpty() && filenameInvalidMessage == null && !nameConflict
 
-            Dialog(
+            AppDialog(
                 onDismissRequest = { changeOperation(ModifyOperation.None) },
                 properties = DialogProperties(
                     usePlatformDefaultWidth = false
@@ -445,7 +445,7 @@ fun ModifyVersionOperation(
             val dismiss = {
                 changeOperation(ModifyOperation.None)
             }
-            AlertDialog(
+            AppAlertDialog(
                 onDismissRequest = dismiss,
                 title = {
                     Text(text = stringResource(R.string.download_install_error_title))

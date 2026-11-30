@@ -1,6 +1,5 @@
 package com.arata.kitsunelabs.launcher.ui.screens.content.versions.layouts
 
-import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -31,6 +30,7 @@ import androidx.compose.ui.unit.dp
 import com.arata.kitsunelabs.launcher.R
 import com.arata.kitsunelabs.launcher.game.version.installed.SettingState
 import com.arata.kitsunelabs.launcher.game.version.installed.Version
+import com.arata.kitsunelabs.launcher.ui.components.MarqueeText
 import com.arata.kitsunelabs.launcher.ui.components.TitleAndSummary
 import com.arata.kitsunelabs.launcher.ui.screens.content.elements.VersionIconImage
 import com.arata.kitsunelabs.launcher.ui.screens.content.settings.layouts.CardPosition
@@ -200,17 +200,12 @@ fun VersionOverviewItem(
         Column(
             verticalArrangement = Arrangement.Center
         ) {
-            Text(
-                modifier = Modifier.basicMarquee(iterations = Int.MAX_VALUE),
-                maxLines = 1,
+            MarqueeText(
                 text = versionName,
                 style = MaterialTheme.typography.labelLarge
             )
-            Text(
-                modifier = Modifier
-                    .alpha(0.7f)
-                    .basicMarquee(iterations = Int.MAX_VALUE),
-                maxLines = 1,
+            MarqueeText(
+                modifier = Modifier.alpha(0.7f),
                 text = versionSummary,
                 style = MaterialTheme.typography.labelMedium
             )

@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
@@ -30,22 +29,25 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.arata.kitsunelabs.launcher.R
 import com.arata.kitsunelabs.launcher.notification.NotificationManager
 import com.arata.kitsunelabs.launcher.path.PathManager
 import com.arata.kitsunelabs.launcher.path.URL_EASYTIER
-import com.arata.kitsunelabs.launcher.setting.AllSettings
+import com.arata.kitsunelabs.launcher.setting.LauncherSettings
+import com.arata.kitsunelabs.launcher.setting.MiscSettings
 import com.arata.kitsunelabs.launcher.terracotta.Terracotta
+import com.arata.kitsunelabs.launcher.terracotta.TerracottaPrefs
 import com.arata.kitsunelabs.launcher.ui.androidText
 import com.arata.kitsunelabs.launcher.ui.base.BaseScreen
+import com.arata.kitsunelabs.launcher.ui.components.AnimatedDirection
 import com.arata.kitsunelabs.launcher.ui.components.AnimatedRow
 import com.arata.kitsunelabs.launcher.ui.components.BackgroundCard
 import com.arata.kitsunelabs.launcher.ui.components.MarqueeText
 import com.arata.kitsunelabs.launcher.ui.components.NotificationCheck
 import com.arata.kitsunelabs.launcher.ui.components.OwnOutlinedTextField
 import com.arata.kitsunelabs.launcher.ui.components.SimpleAlertDialog
+import com.arata.kitsunelabs.launcher.ui.components.animated
 import com.arata.kitsunelabs.launcher.ui.components.influencedByBackgroundColor
 import com.arata.kitsunelabs.launcher.ui.components.verticalScrollWithBar
 import com.arata.kitsunelabs.launcher.ui.screens.NormalNavKey
@@ -73,22 +75,22 @@ fun MultiplayerScreen(
         AnimatedRow(
             modifier = Modifier.fillMaxSize(),
             isVisible = isVisible,
-            delayIncrement = 0 //同时进行
-        ) { scope ->
-            AnimatedItem(scope) { xOffset ->
+            stagger = false, //同时进行
+        ) {
+            AnimatedItem { ctx ->
                 TutorialMenu(
                     modifier = Modifier
                         .weight(0.5f)
-                        .offset { IntOffset(x = -xOffset.roundToPx(), y = 0) }
+                        .animated(ctx, from = AnimatedDirection.Left)
                         .padding(start = 12.dp)
                 )
             }
 
-            AnimatedItem(scope) { xOffset ->
+            AnimatedItem { ctx ->
                 MainMenu(
                     modifier = Modifier
                         .weight(0.5f)
-                        .offset { IntOffset(x = xOffset.roundToPx(), y = 0) }
+                        .animated(ctx, from = AnimatedDirection.Right)
                         .padding(end = 12.dp),
                     eventViewModel = eventViewModel,
                     onShareLogs = {
@@ -163,7 +165,7 @@ private fun MainMenu(
         operation = operation,
         onChange = { operation = it },
         onNoticeRead = {
-            AllSettings.terracottaNoticeVer.save(Terracotta.TERRACOTTA_USER_NOTICE_VERSION)
+            TerracottaPrefs.noticeVersion = Terracotta.TERRACOTTA_USER_NOTICE_VERSION
             operation = if (!NotificationManager.checkNotificationEnabled(context)) {
                 MultiplayerOperation.WarningNotification
             } else {
@@ -171,7 +173,7 @@ private fun MainMenu(
             }
         },
         onNoticeRefused = {
-            AllSettings.enableTerracotta.save(false)
+            MiscSettings.enableTerracotta.save(false)
             operation = MultiplayerOperation.None
         }
     )
@@ -206,13 +208,13 @@ private fun MainMenu(
             SwitchSettingsCard(
                 modifier = Modifier.fillMaxWidth(),
                 position = CardPosition.Top,
-                unit = AllSettings.enableTerracotta,
+                unit = MiscSettings.enableTerracotta,
                 title = stringResource(R.string.terracotta_enable),
                 verticalAlignment = Alignment.CenterVertically,
                 onCheckedChange = { value ->
                     if (value) {
                         when {
-                            AllSettings.terracottaNoticeVer.getValue() < Terracotta.TERRACOTTA_USER_NOTICE_VERSION -> {
+                            TerracottaPrefs.noticeVersion < Terracotta.TERRACOTTA_USER_NOTICE_VERSION -> {
                                 //未阅读公告
                                 operation = MultiplayerOperation.Notice
                             }
@@ -228,19 +230,19 @@ private fun MainMenu(
             SwitchSettingsCard(
                 modifier = Modifier.fillMaxWidth(),
                 position = CardPosition.Middle,
-                unit = AllSettings.enableTerracottaNodes,
+                unit = MiscSettings.enableTerracottaNodes,
                 title = stringResource(R.string.terracotta_custom_note_list),
                 verticalAlignment = Alignment.CenterVertically,
-                enabled = AllSettings.enableTerracotta.state,
+                enabled = MiscSettings.enableTerracotta.state,
                 columnLayout = {
                     AnimatedVisibility(
-                        visible = AllSettings.enableTerracotta.state && AllSettings.enableTerracottaNodes.state,
+                        visible = MiscSettings.enableTerracotta.state && MiscSettings.enableTerracottaNodes.state,
                     ) {
                         OwnOutlinedTextField(
                             modifier = Modifier.fillMaxWidth(),
-                            value = AllSettings.terracottaNodes.state,
+                            value = MiscSettings.terracottaNodes.state,
                             onValueChange = { value ->
-                                AllSettings.terracottaNodes.save(value)
+                                MiscSettings.terracottaNodes.save(value)
                             },
                             label = {
                                 Text(text = stringResource(R.string.terracotta_custom_note_list_hint))
@@ -253,7 +255,7 @@ private fun MainMenu(
                 }
             )
 
-            val terracottaEnabled = AllSettings.enableTerracotta.state
+            val terracottaEnabled = MiscSettings.enableTerracotta.state
 
             //分享联机核心日志
             SettingsCard(
@@ -319,7 +321,7 @@ private fun TutorialMenu(
         SecondaryTabRow(
             containerColor = influencedByBackgroundColor(
                 color = cardTitleColor(),
-                influencedAlpha = 0.5f * (AllSettings.launcherBackgroundOpacity.state.toFloat() / 100f)
+                influencedAlpha = 0.5f * (LauncherSettings.launcherBackgroundOpacity.state.toFloat() / 100f)
             ),
             selectedTabIndex = selectedTabIndex
         ) {

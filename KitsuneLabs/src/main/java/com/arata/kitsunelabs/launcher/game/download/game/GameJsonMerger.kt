@@ -36,8 +36,7 @@ fun mergeGameJson(
     neoForgeFolder: File? = null,
     fabricFolder: File? = null,
     legacyFabricFolder: File? = null,
-    quiltFolder: File? = null,
-    cleanroomFolder: File? = null
+    quiltFolder: File? = null
 ) {
     Logger.info(TAG,
         "Start merge version json, output: $outputFolder, Minecraft: $clientFolder\n" +
@@ -46,8 +45,7 @@ fun mergeGameJson(
                 (if (neoForgeFolder != null) "，${ModLoader.NEOFORGE.displayName}: $neoForgeFolder" else "") +
                 (if (fabricFolder != null) "，${ModLoader.FABRIC.displayName}: $fabricFolder" else "") +
                 (if (legacyFabricFolder != null) "，${ModLoader.LEGACY_FABRIC.displayName}: $legacyFabricFolder" else "") +
-                (if (quiltFolder != null) "，${ModLoader.QUILT.displayName}: $quiltFolder" else "") +
-                (if (cleanroomFolder != null) "，${ModLoader.CLEANROOM.displayName}: $cleanroomFolder" else "")
+                (if (quiltFolder != null) "，${ModLoader.QUILT.displayName}: $quiltFolder" else "")
     )
 
     outputFolder.mkdirs()
@@ -64,7 +62,6 @@ fun mergeGameJson(
     val fabricJsonPath = fabricFolder.gameFileOrNull("json")
     val legacyFabricJsonPath = legacyFabricFolder.gameFileOrNull("json")
     val quiltJsonPath = quiltFolder.gameFileOrNull("json")
-    val cleanroomJsonPath = cleanroomFolder.gameFileOrNull("json")
 
     //读取和验证 Json
     val minecraftJson = minecraftJsonPath.getJsonOrNull("Minecraft")!!
@@ -75,15 +72,13 @@ fun mergeGameJson(
     val fabricJson = fabricJsonPath.getJsonOrNull(ModLoader.FABRIC.displayName)
     val legacyFabricJson = legacyFabricJsonPath.getJsonOrNull(ModLoader.LEGACY_FABRIC.displayName)
     val quiltJson = quiltJsonPath.getJsonOrNull(ModLoader.FABRIC.displayName)
-    val cleanroomJson = cleanroomJsonPath.getJsonOrNull(ModLoader.CLEANROOM.displayName)
 
     //处理 minecraftArguments
     val allArgs = listOfNotNull(
         minecraftJson.safeGetMinecraftArguments(),
         optiFineJson?.safeGetMinecraftArguments(),
         forgeJson?.safeGetMinecraftArguments(),
-        neoForgeJson?.safeGetMinecraftArguments(),
-        cleanroomJson?.safeGetMinecraftArguments()
+        neoForgeJson?.safeGetMinecraftArguments()
         //Fabric、Quilt没有这样的参数
     ).joinToString(" ")
 
@@ -101,8 +96,7 @@ fun mergeGameJson(
         optiFineJson,
         forgeJson, neoForgeJson,
         fabricJson, quiltJson,
-        legacyFabricJson,
-        cleanroomJson
+        legacyFabricJson
     ).forEach { json ->
         json.remove("releaseTime")
         json.remove("time")

@@ -1,8 +1,9 @@
 package com.arata.kitsunelabs.launcher.ui.screens
 
 import com.arata.kitsunelabs.launcher.R
-import com.arata.kitsunelabs.launcher.game.download.assets.platform.Platform
-import com.arata.kitsunelabs.launcher.game.download.assets.platform.PlatformClasses
+import com.arata.kitsunelabs.launcher.game.download.addon.platform.Platform
+import com.arata.kitsunelabs.launcher.game.download.addon.platform.PlatformClasses
+import com.arata.kitsunelabs.launcher.game.versioninfo.MinecraftVersion
 import com.arata.kitsunelabs.launcher.ui.AndroidStringText
 import com.arata.kitsunelabs.launcher.ui.androidText
 import com.arata.kitsunelabs.launcher.ui.screens.content.FirstLoginMenu
@@ -16,8 +17,6 @@ sealed interface NormalNavKey : TitledNavKey {
     @Contextual override val title: AndroidStringText?
         get() = null
 
-    /** 解压依赖内容屏幕（启动屏幕） */
-    @Serializable data object UnpackDeps: NormalNavKey
     /** 启动器主页屏幕 */
     @Serializable data object LauncherMain : NormalNavKey
     /** 账号管理屏幕 */
@@ -37,7 +36,8 @@ sealed interface NormalNavKey : TitledNavKey {
         val startPath: String,
         val selectFile: Boolean,
         val saveKey: TitledNavKey,
-        val onSelected: (path: String) -> Unit
+        val onSelected: (path: String) -> Unit,
+        val canSelect: ((path: String) -> Boolean)? = null
     ) : NormalNavKey {
         @Contextual override val title: AndroidStringText = androidText(R.string.page_title_select_files)
     }
@@ -148,7 +148,10 @@ sealed interface NormalNavKey : TitledNavKey {
         /** 选择游戏版本屏幕 */
         @Serializable data object SelectGameVersion : Versions
         /** 选择附加内容屏幕 */
-        @Serializable data class Addons(val gameVersion: String) : Versions
+        @Serializable data class Addons(
+            val gameVersion: String,
+            val type: MinecraftVersion.Type
+        ) : Versions
     }
 
     /** 搜索整合包屏幕 */
@@ -171,7 +174,7 @@ sealed interface NormalNavKey : TitledNavKey {
     }
 
     /** 下载资源屏幕 */
-    @Serializable data class DownloadAssets(
+    @Serializable data class DownloadAddon(
         val platform: Platform,
         val projectId: String,
         val classes: PlatformClasses,

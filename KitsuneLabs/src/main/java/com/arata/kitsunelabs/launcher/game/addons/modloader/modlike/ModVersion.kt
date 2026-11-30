@@ -1,8 +1,8 @@
 package com.arata.kitsunelabs.launcher.game.addons.modloader.modlike
 
 import com.arata.kitsunelabs.launcher.game.addons.modloader.AddonVersion
-import com.arata.kitsunelabs.launcher.game.download.assets.platform.modrinth.models.ModrinthFile
-import com.arata.kitsunelabs.launcher.game.download.assets.platform.modrinth.models.ModrinthVersion
+import com.arata.kitsunelabs.launcher.game.download.addon.platform.modrinth.models.ModrinthFile
+import com.arata.kitsunelabs.launcher.game.download.addon.platform.modrinth.models.ModrinthVersion
 
 /**
  * 模组版本，因 Modrinth 访问优势，暂只支持 Modrinth

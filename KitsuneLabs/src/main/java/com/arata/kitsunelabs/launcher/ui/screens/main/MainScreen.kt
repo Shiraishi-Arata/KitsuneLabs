@@ -37,7 +37,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -53,14 +55,13 @@ import androidx.compose.ui.unit.dp
 import androidx.constraintlayout.compose.ConstraintLayout
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.entryProvider
-import androidx.navigation3.ui.NavDisplay
 import com.arata.kitsunelabs.launcher.BuildKeys
 import com.arata.kitsunelabs.launcher.R
-import com.arata.kitsunelabs.launcher.coroutine.Task
 import com.arata.kitsunelabs.launcher.coroutine.TaskSystem
 import com.arata.kitsunelabs.launcher.game.version.installed.Version
+import com.arata.kitsunelabs.launcher.game.version.installed.VersionsManager
 import com.arata.kitsunelabs.launcher.path.PathManager
-import com.arata.kitsunelabs.launcher.setting.AllSettings
+import com.arata.kitsunelabs.launcher.setting.LauncherSettings
 import com.arata.kitsunelabs.launcher.ui.AndroidStringText
 import com.arata.kitsunelabs.launcher.ui.androidText
 import com.arata.kitsunelabs.launcher.ui.components.BackgroundCard
@@ -68,6 +69,8 @@ import com.arata.kitsunelabs.launcher.ui.components.CardTitleLayout
 import com.arata.kitsunelabs.launcher.ui.components.TextRailItem
 import com.arata.kitsunelabs.launcher.ui.guide.sendStartGuideOnce
 import com.arata.kitsunelabs.launcher.ui.screens.BackStackNavKey
+import com.arata.kitsunelabs.launcher.ui.screens.NavStateHost
+import com.arata.kitsunelabs.launcher.ui.screens.NestedNavDisplay
 import com.arata.kitsunelabs.launcher.ui.screens.NestedNavKey
 import com.arata.kitsunelabs.launcher.ui.screens.NormalNavKey
 import com.arata.kitsunelabs.launcher.ui.screens.TitledNavKey
@@ -83,7 +86,7 @@ import com.arata.kitsunelabs.launcher.ui.screens.content.VersionExportScreen
 import com.arata.kitsunelabs.launcher.ui.screens.content.VersionSettingsScreen
 import com.arata.kitsunelabs.launcher.ui.screens.content.VersionsManageScreen
 import com.arata.kitsunelabs.launcher.ui.screens.content.WebViewScreen
-import com.arata.kitsunelabs.launcher.ui.screens.content.assetinfo.AssetInfoScreen
+import com.arata.kitsunelabs.launcher.ui.screens.content.addoninfo.AddonInfoScreen
 import com.arata.kitsunelabs.launcher.ui.screens.content.navigateToDownload
 import com.arata.kitsunelabs.launcher.ui.screens.navigateTo
 import com.arata.kitsunelabs.launcher.ui.screens.onBack
@@ -103,6 +106,7 @@ import com.arata.kitsunelabs.launcher.viewmodel.ModifyVersionViewModel
 import com.arata.kitsunelabs.launcher.viewmodel.ModpackImportViewModel
 import com.arata.kitsunelabs.launcher.viewmodel.ScreenBackStackViewModel
 import com.arata.kitsunelabs.launcher.viewmodel.sendKeepScreen
+import com.arata.kitsunelabs.launcher.viewmodel.sendToast
 
 @Composable
 fun MainScreen(
@@ -112,22 +116,20 @@ fun MainScreen(
     modifyVersionViewModel: ModifyVersionViewModel,
     submitError: (ErrorViewModel.ThrowableMessage) -> Unit
 ) {
-    val tasks by TaskSystem.tasksFlow.collectAsStateWithLifecycle()
-
     //监控当前是否有任务正在进行
-    LaunchedEffect(tasks) {
-        if (tasks.isEmpty()) {
-            eventViewModel.sendKeepScreen(false)
-        } else {
-            //有任务正在进行，避免熄屏
-            eventViewModel.sendKeepScreen(true)
+    var taskRunning by remember { mutableStateOf(true) }
+    LaunchedEffect(Unit) {
+        TaskSystem.tasksFlow.collect { tasks ->
+            val noTasks = tasks.isEmpty()
+            eventViewModel.sendKeepScreen(!noTasks)
+            taskRunning = noTasks
         }
     }
 
-    val isTaskMenuExpanded = AllSettings.launcherTaskMenuExpanded.state
+    val isTaskMenuExpanded = LauncherSettings.launcherTaskMenuExpanded.state
 
     fun changeTasksExpandedState() {
-        AllSettings.launcherTaskMenuExpanded.save(!isTaskMenuExpanded)
+        LauncherSettings.launcherTaskMenuExpanded.save(!isTaskMenuExpanded)
     }
 
     /** 回到主页面通用函数 */
@@ -139,7 +141,7 @@ fun MainScreen(
     val inLauncherScreen = mainScreenKey == null || mainScreenKey is NormalNavKey.LauncherMain
 
     val isBackgroundValid = LocalBackgroundViewModel.current?.isValid == true
-    val launcherBackgroundOpacity = AllSettings.launcherBackgroundOpacity.state.toFloat() / 100f
+    val launcherBackgroundOpacity = LauncherSettings.launcherBackgroundOpacity.state.toFloat() / 100f
 
     val backgroundColor = if (isBackgroundValid) {
         backgroundColor().copy(alpha = launcherBackgroundOpacity)
@@ -160,7 +162,7 @@ fun MainScreen(
                     .height(40.dp),
                 mainScreenKey = mainScreenKey,
                 inLauncherScreen = inLauncherScreen,
-                taskRunning = tasks.isEmpty(),
+                taskRunning = taskRunning,
                 isTasksExpanded = isTaskMenuExpanded,
                 contentColor = onBackgroundColor(),
                 onScreenBack = {
@@ -199,18 +201,19 @@ fun MainScreen(
                     .fillMaxWidth()
                     .weight(1f)
             ) {
-                NavigationUI(
-                    modifier = Modifier.fillMaxSize(),
-                    screenBackStackModel = screenBackStackModel,
-                    toMainScreen = toMainScreen,
-                    eventViewModel = eventViewModel,
-                    modpackImportViewModel = modpackImportViewModel,
-                    modifyVersionViewModel = modifyVersionViewModel,
-                    submitError = submitError
-                )
+                NavStateHost(rootKey = screenBackStackModel.mainScreen) {
+                    NavigationUI(
+                        modifier = Modifier.fillMaxSize(),
+                        screenBackStackModel = screenBackStackModel,
+                        toMainScreen = toMainScreen,
+                        eventViewModel = eventViewModel,
+                        modpackImportViewModel = modpackImportViewModel,
+                        modifyVersionViewModel = modifyVersionViewModel,
+                        submitError = submitError
+                    )
+                }
 
                 TaskMenu(
-                    tasks = tasks,
                     isExpanded = isTaskMenuExpanded,
                     modifier = Modifier
                         .fillMaxHeight()
@@ -496,7 +499,8 @@ private fun NavigationUI(
             )
         }
 
-        NavDisplay(
+        NestedNavDisplay(
+            ownerKey = screenBackStackModel.mainScreen,
             backStack = backStack,
             modifier = modifier,
             onBack = {
@@ -513,6 +517,17 @@ private fun NavigationUI(
                             eventViewModel.sendEvent(
                                 EventViewModel.Event.Launch.Game(version)
                             )
+                        },
+                        onQuickPlayServer = { version, address ->
+                            val target = (version ?: VersionsManager.currentVersion.value)?.takeIf { it.isValid() }
+                            if (target != null) {
+                                eventViewModel.sendEvent(
+                                    EventViewModel.Event.Launch.PlayServer(target, address)
+                                )
+                            } else {
+                                eventViewModel.sendToast(androidText(R.string.game_launch_no_version))
+                                screenBackStackModel.mainScreen.navigateTo(NormalNavKey.VersionsManager)
+                            }
                         },
                         onOpenLink = {
                             eventViewModel.sendEvent(EventViewModel.Event.OpenLink(it))
@@ -605,11 +620,11 @@ private fun NavigationUI(
                         submitError = submitError
                     )
                 }
-                entry<NestedNavKey.AssetInfo> { key ->
-                    AssetInfoScreen(
+                entry<NestedNavKey.AddonInfo> { key ->
+                    AddonInfoScreen(
                         key = key,
                         mainScreenKey = screenBackStackModel.mainScreen.currentKey,
-                        assetInfoScreenKey = key.currentKey,
+                        addonInfoScreenKey = key.currentKey,
                         eventViewModel = eventViewModel,
                         submitError = submitError,
                     )
@@ -635,11 +650,11 @@ private fun NavigationUI(
 
 @Composable
 private fun TaskMenu(
-    tasks: List<Task>,
     isExpanded: Boolean,
     modifier: Modifier = Modifier,
     changeExpandedState: () -> Unit = {}
 ) {
+    val tasks by TaskSystem.tasksFlow.collectAsStateWithLifecycle()
     val show = isExpanded && tasks.isNotEmpty()
 
     val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
@@ -701,7 +716,7 @@ private fun TaskMenu(
                         .weight(1f),
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
                 ) {
-                    items(tasks) { task ->
+                    items(tasks, key = { it.id }) { task ->
                         val taskProgress by task.progress.collectAsStateWithLifecycle()
                         val taskMessage by task.message.collectAsStateWithLifecycle()
                         val rateBytesPerSec by task.rateBytesPerSec.collectAsStateWithLifecycle()

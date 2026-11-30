@@ -12,9 +12,12 @@ import com.arata.kitsunelabs.launcher.BuildKeys
 import com.arata.kitsunelabs.launcher.context.GlobalContext
 import com.arata.kitsunelabs.launcher.game.launch.LogName
 import com.arata.kitsunelabs.launcher.game.path.getVersionsHome
+import com.arata.kitsunelabs.launcher.game.renderer.SimpleRendererInfo
 import com.arata.kitsunelabs.launcher.game.support.touch_controller.VibrationHandler
 import com.arata.kitsunelabs.launcher.path.PathManager
-import com.arata.kitsunelabs.launcher.setting.AllSettings
+import com.arata.kitsunelabs.launcher.setting.ControlSettings
+import com.arata.kitsunelabs.launcher.setting.GameSettings
+import com.arata.kitsunelabs.launcher.setting.RendererSettings
 import com.arata.kitsunelabs.launcher.setting.unit.getOrMin
 import com.arata.kitsunelabs.launcher.ui.screens.content.elements.QuickPlay
 import com.arata.kitsunelabs.launcher.utils.GSON
@@ -66,12 +69,20 @@ class Version(
      * 启用控制代理
      */
     var enableTouchProxy: Boolean = false,
+    /**
+     * 是否检测到自实现 FPE 模拟的模组
+     */
+    var fpeEmulatorModDetected: Boolean = false,
 ): Parcelable {
     /**
      * 当前版本是否被置顶
      */
     @IgnoredOnParcel
     var pinnedState by mutableStateOf(versionConfig.pinned)
+        private set
+
+    @IgnoredOnParcel
+    var rendererInfo by mutableStateOf<SimpleRendererInfo?>(null)
         private set
 
     /**
@@ -82,6 +93,15 @@ class Version(
             this.pinnedState = state
         }
     }
+
+    /**
+     * 启动游戏前设置的渲染器信息
+     */
+    fun setRendererInfo(name: String, isPlugin: Boolean) {
+        this.rendererInfo = SimpleRendererInfo(name, isPlugin)
+    }
+
+
 
     /**
      * @return 版本所在的游戏目录（.minecraft）
@@ -185,14 +205,20 @@ class Version(
 
     private fun String.getValueOrDefault(default: String): String = this.takeIf { it.isNotEmpty() } ?: default
 
-    fun getRenderer(): String = versionConfig.renderer.getValueOrDefault(AllSettings.renderer.getValue())
+    fun getRenderer(): String = versionConfig.renderer.getValueOrDefault(RendererSettings.renderer.getValue())
 
-    fun getDriver(): String = versionConfig.driver.getValueOrDefault(AllSettings.vulkanDriver.getValue())
+    fun isSfpewPluginLayerEnabled(): Boolean = versionConfig.isSfpewPluginLayerEnabled()
 
-    fun getGraphicsApi(): GraphicsApi = versionConfig.graphicsApi ?: AllSettings.graphicsApi.getValue()
+    fun isSfpewRelaxedContextEnabled(): Boolean = versionConfig.isSfpewRelaxedContextEnabled()
+
+    fun isZinkPreferSystemDriverEnabled(): Boolean = versionConfig.isZinkPreferSystemDriverEnabled()
+
+    fun getDriver(): String = versionConfig.driver.getValueOrDefault(RendererSettings.vulkanDriver.getValue())
+
+    fun getGraphicsApi(): GraphicsApi = versionConfig.graphicsApi ?: RendererSettings.graphicsApi.getValue()
 
     fun getControlPath(): File? = versionConfig.control
-        .getValueOrDefault(AllSettings.controlLayout.getValue())
+        .getValueOrDefault(ControlSettings.controlLayout.getValue())
         .takeIf { it.isNotEmpty() }
         ?.let { fileName -> File(PathManager.DIR_CONTROL_LAYOUTS, fileName) }
 
@@ -202,14 +228,14 @@ class Version(
 
     fun getGameArgs(): String = versionConfig.gameArgs
 
-    fun getCustomInfo(): String = versionConfig.customInfo.getValueOrDefault(AllSettings.versionCustomInfo.getValue())
+    fun getCustomInfo(): String = versionConfig.customInfo.getValueOrDefault(GameSettings.versionCustomInfo.getValue())
         .replace("[zl_version]", BuildConfig.VERSION_NAME)
 
     fun getServerIp(): String? = versionConfig.serverIp.takeIf { it.isNotEmptyOrBlank() }
 
     fun getRamAllocation(context: Context = GlobalContext): Int = versionConfig.ramAllocation.takeIf { it >= 256 }?.let {
         min(it, getMaxMemoryForSettings(context))
-    } ?: AllSettings.ramAllocation.getOrMin()
+    } ?: GameSettings.ramAllocation.getOrMin()
 
     fun getTouchVibrateDuration(): Int? = versionConfig.touchVibrateDuration.takeIf { it >= 80 }
 

@@ -1,6 +1,6 @@
 package com.arata.kitsunelabs.launcher.game.addons.mirror
 
-import com.arata.kitsunelabs.launcher.setting.AllSettings
+import com.arata.kitsunelabs.launcher.setting.LauncherSettings
 import com.arata.kitsunelabs.launcher.utils.logging.Logger
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
@@ -49,7 +49,7 @@ suspend fun <T> runMirrorable(
  * 自动档下大陆用户镜像优先，官方档仅保留官方源
  */
 fun <T> List<MirrorSource<T>>.orderedByGameSourcePreference(): List<MirrorSource<T>> =
-    when (resolveMirrorPriority(AllSettings.gameDownloadSource.getValue(), mainland = true)) {
+    when (resolveMirrorPriority(LauncherSettings.gameDownloadSource.getValue(), mainland = true)) {
         MirrorPriority.OFFICIAL -> filter { it.type == SourceType.OFFICIAL }
         MirrorPriority.MIRROR_FIRST -> reversed()
     }

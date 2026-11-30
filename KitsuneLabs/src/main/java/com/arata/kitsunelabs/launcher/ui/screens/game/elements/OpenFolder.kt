@@ -67,7 +67,7 @@ import com.arata.kitsunelabs.launcher.ui.theme.itemColor
 import com.arata.kitsunelabs.launcher.ui.theme.onItemColor
 import com.arata.kitsunelabs.launcher.ui.theme.showThemed
 import com.arata.kitsunelabs.launcher.utils.animation.getAnimateTween
-import com.arata.kitsunelabs.launcher.utils.animation.getAnimateTweenJellyBounce
+import com.arata.kitsunelabs.launcher.utils.animation.getEnterTween
 import com.arata.kitsunelabs.launcher.utils.string.getMessageOrToString
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -163,7 +163,7 @@ fun OpenFolderLayer(
             AnimatedVisibility(
                 visible = operation is OpenFolderOperation.OpenFolder,
                 enter = fadeIn() + slideInHorizontally(
-                    animationSpec = getAnimateTweenJellyBounce()
+                    animationSpec = getEnterTween()
                 ) {
                     if (isRtl) -40 else 40
                 },

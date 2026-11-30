@@ -5,9 +5,9 @@ import com.arata.kitsunelabs.launcher.R
 import com.arata.kitsunelabs.launcher.coroutine.TitledTask
 import com.arata.kitsunelabs.launcher.coroutine.addTask
 import com.arata.kitsunelabs.launcher.game.addons.modloader.ModLoader
-import com.arata.kitsunelabs.launcher.game.download.assets.platform.curseforge.models.CurseForgeData
-import com.arata.kitsunelabs.launcher.game.download.assets.platform.mirroredCurseForgeSource
-import com.arata.kitsunelabs.launcher.game.download.assets.platform.mirroredPlatformSearcher
+import com.arata.kitsunelabs.launcher.game.download.addon.platform.curseforge.models.CurseForgeData
+import com.arata.kitsunelabs.launcher.game.download.addon.platform.mirroredCurseForgeSource
+import com.arata.kitsunelabs.launcher.game.download.addon.platform.mirroredPlatformSearcher
 import com.arata.kitsunelabs.launcher.game.download.modpack.platform.curseforge.CurseForgeManifest
 import com.arata.kitsunelabs.launcher.game.version.export.AbstractExporter
 import com.arata.kitsunelabs.launcher.game.version.export.ExportInfo

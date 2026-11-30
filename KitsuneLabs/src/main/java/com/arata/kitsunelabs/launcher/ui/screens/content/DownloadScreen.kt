@@ -1,6 +1,5 @@
 package com.arata.kitsunelabs.launcher.ui.screens.content
 
-import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
@@ -10,7 +9,6 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -18,25 +16,26 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationRailItem
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.navigation3.runtime.NavBackStack
 import androidx.navigation3.runtime.entryProvider
-import androidx.navigation3.ui.NavDisplay
 import com.arata.kitsunelabs.launcher.R
-import com.arata.kitsunelabs.launcher.game.download.assets.favorites.FavoriteProjectsRepository
-import com.arata.kitsunelabs.launcher.game.download.assets.platform.Platform
-import com.arata.kitsunelabs.launcher.game.download.assets.platform.PlatformClasses
+import com.arata.kitsunelabs.launcher.game.download.addon.favorites.FavoriteProjectsRepository
+import com.arata.kitsunelabs.launcher.game.download.addon.platform.Platform
+import com.arata.kitsunelabs.launcher.game.download.addon.platform.PlatformClasses
 import com.arata.kitsunelabs.launcher.ui.base.BaseScreen
+import com.arata.kitsunelabs.launcher.ui.components.AnimatedDirection
+import com.arata.kitsunelabs.launcher.ui.components.MarqueeText
+import com.arata.kitsunelabs.launcher.ui.components.animated
 import com.arata.kitsunelabs.launcher.ui.components.fadeEdge
+import com.arata.kitsunelabs.launcher.ui.components.rememberAnimatedContext
+import com.arata.kitsunelabs.launcher.ui.screens.NestedNavDisplay
 import com.arata.kitsunelabs.launcher.ui.screens.NestedNavKey
 import com.arata.kitsunelabs.launcher.ui.screens.NormalNavKey
 import com.arata.kitsunelabs.launcher.ui.screens.TitledNavKey
@@ -47,13 +46,12 @@ import com.arata.kitsunelabs.launcher.ui.screens.content.download.DownloadModScr
 import com.arata.kitsunelabs.launcher.ui.screens.content.download.DownloadResourcePackScreen
 import com.arata.kitsunelabs.launcher.ui.screens.content.download.DownloadSavesScreen
 import com.arata.kitsunelabs.launcher.ui.screens.content.download.DownloadShadersScreen
-import com.arata.kitsunelabs.launcher.ui.screens.content.download.assets.search.SearchIdScreen
+import com.arata.kitsunelabs.launcher.ui.screens.content.download.addon.search.SearchIdScreen
 import com.arata.kitsunelabs.launcher.ui.screens.content.elements.CategoryIcon
 import com.arata.kitsunelabs.launcher.ui.screens.content.elements.CategoryItem
 import com.arata.kitsunelabs.launcher.ui.screens.navigateOnce
 import com.arata.kitsunelabs.launcher.ui.screens.onBack
 import com.arata.kitsunelabs.launcher.ui.screens.rememberTransitionSpec
-import com.arata.kitsunelabs.launcher.utils.animation.swapAnimateDpAsState
 import com.arata.kitsunelabs.launcher.viewmodel.ErrorViewModel
 import com.arata.kitsunelabs.launcher.viewmodel.EventViewModel
 import com.arata.kitsunelabs.launcher.viewmodel.ModpackImportViewModel
@@ -74,7 +72,7 @@ fun ScreenBackStackViewModel.navigateToDownload(targetScreen: TitledNavKey? = nu
 /**
  * 跳转到资源类型对应的下载分类屏幕，并进入项目详情页
  */
-private fun ScreenBackStackViewModel.swapToCategoryAssets(
+private fun ScreenBackStackViewModel.swapToCategoryAddon(
     platform: Platform,
     classes: PlatformClasses,
     projectId: String,
@@ -90,7 +88,7 @@ private fun ScreenBackStackViewModel.swapToCategoryAssets(
     navigateToDownload(
         targetScreen = targetScreen.apply {
             navigateTo(
-                NormalNavKey.DownloadAssets(
+                NormalNavKey.DownloadAddon(
                     platform = platform,
                     projectId = projectId,
                     classes = classes,
@@ -157,11 +155,7 @@ private fun TabMenu(
         CategoryItem(backScreenViewModel.downloadFavoritesScreen, { CategoryIcon(R.drawable.ic_favorite_outlined, R.string.download_category_favorites) }, R.string.download_category_favorites),
     )
 
-    val xOffset by swapAnimateDpAsState(
-        targetValue = (-40).dp,
-        swapIn = isVisible,
-        isHorizontal = true
-    )
+    val ctx = rememberAnimatedContext(isVisible = isVisible)
 
     val scrollState = rememberScrollState()
     Column(
@@ -169,7 +163,7 @@ private fun TabMenu(
             .fadeEdge(scrollState)
             .width(IntrinsicSize.Min)
             .padding(start = 8.dp)
-            .offset { IntOffset(x = xOffset.roundToPx(), y = 0) }
+            .animated(ctx, from = AnimatedDirection.Left)
             .verticalScroll(scrollState),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
@@ -194,10 +188,8 @@ private fun TabMenu(
                     item.icon()
                 },
                 label = {
-                    Text(
-                        modifier = Modifier.basicMarquee(iterations = Int.MAX_VALUE),
+                    MarqueeText(
                         text = stringResource(item.textRes),
-                        maxLines = 1,
                         style = MaterialTheme.typography.labelMedium
                     )
                 }
@@ -224,7 +216,8 @@ private fun NavigationUI(
     }
 
     if (backStack.isNotEmpty()) {
-        NavDisplay(
+        NestedNavDisplay(
+            ownerKey = key,
             backStack = backStack,
             modifier = modifier,
             onBack = {
@@ -315,7 +308,7 @@ private fun NavigationUI(
                         mainScreenKey = backScreenViewModel.mainScreen.currentKey,
                         downloadScreenKey = backScreenViewModel.downloadScreen.currentKey,
                         swapToDownload = { platform, classes, projectId, iconUrl ->
-                            backScreenViewModel.swapToCategoryAssets(platform, classes, projectId, iconUrl)
+                            backScreenViewModel.swapToCategoryAddon(platform, classes, projectId, iconUrl)
                         },
                         openLink = { link ->
                             eventViewModel.sendEvent(EventViewModel.Event.OpenLink(link))
@@ -332,7 +325,7 @@ private fun NavigationUI(
                             backScreenViewModel.downloadFavoritesScreen.currentKey = newKey
                         },
                         swapToDownload = { platform, classes, projectId, iconUrl ->
-                            backScreenViewModel.swapToCategoryAssets(platform, classes, projectId, iconUrl)
+                            backScreenViewModel.swapToCategoryAddon(platform, classes, projectId, iconUrl)
                         }
                     )
                 }

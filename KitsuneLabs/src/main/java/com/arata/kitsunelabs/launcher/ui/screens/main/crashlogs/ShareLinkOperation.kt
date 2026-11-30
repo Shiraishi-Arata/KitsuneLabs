@@ -2,7 +2,6 @@ package com.arata.kitsunelabs.launcher.ui.screens.main.crashlogs
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -12,6 +11,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import com.arata.kitsunelabs.launcher.R
 import com.arata.kitsunelabs.launcher.crashlogs.LinkNotFoundException
+import com.arata.kitsunelabs.launcher.ui.components.AppAlertDialog
 import com.arata.kitsunelabs.launcher.ui.components.SimpleAlertDialog
 import com.arata.kitsunelabs.launcher.utils.string.getMessageOrToString
 
@@ -52,7 +52,7 @@ fun ShareLinkOperation(
             )
         }
         is ShareLinkOperation.Uploading -> {
-            AlertDialog(
+            AppAlertDialog(
                 onDismissRequest = {},
                 title = {
                     Text(

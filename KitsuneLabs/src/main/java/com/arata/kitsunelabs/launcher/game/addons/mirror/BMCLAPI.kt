@@ -1,9 +1,11 @@
 package com.arata.kitsunelabs.launcher.game.addons.mirror
 
-import com.arata.kitsunelabs.launcher.setting.AllSettings
+import com.arata.kitsunelabs.launcher.setting.LauncherSettings
 import com.arata.kitsunelabs.launcher.utils.isChinaMainland
 
 private const val ROOT = "https://bmclapi2.bangbang93.com"
+private const val NEOFORGED_MAVEN_ROOT = "https://maven.neoforged.net"
+private const val NEOFORGE_CDN_ROOT = "https://neoforged.forgecdn.net"
 
 enum class BMCLAPI(val url: String) {
     BASE_URL(ROOT),
@@ -35,14 +37,31 @@ private val REPLACE_MIRROR_HOLDERS = mapOf(
     Pair("https://authlib-injector.yushi.moe", BMCLAPI.BASE_URL.url + "/mirrors/authlib-injector"),
     Pair("https://repo1.maven.org/maven2", "https://mirrors.cloud.tencent.com/nexus/repository/maven-public"),
     Pair("https://repo.maven.apache.org/maven2", "https://mirrors.cloud.tencent.com/nexus/repository/maven-public"),
-    Pair("https://hmcl-dev.github.io/metadata/cleanroom", "https://alist.8mi.tech/d/mirror/HMCL-Metadata/Auto/cleanroom")
 )
 
 /**
- * 替换为镜像源链接并按用户偏好排序；非中国大陆不注入任何镜像。
+ * 替换为镜像源链接并按用户偏好排序
  */
 fun String.mapBMCLMirrorUrls(): List<String> {
-    if (!isChinaMainland()) return listOf(this)
+    val mainland = isChinaMainland()
+    return mapBMCLMirrorUrls(
+        mainland = mainland,
+        priority = resolveMirrorPriority(
+            source = LauncherSettings.gameDownloadSource.getValue(),
+            mainland = mainland
+        )
+    )
+}
+
+fun String.mapBMCLMirrorUrls(
+    mainland: Boolean,
+    priority: MirrorPriority
+): List<String> {
+    val neoForgeCDNUrl = takeIf {
+        startsWith(NEOFORGED_MAVEN_ROOT)
+    }?.replaceFirst(NEOFORGED_MAVEN_ROOT, NEOFORGE_CDN_ROOT) // NeoForge 始终保留 CurseForge CDN 作为备用源
+
+    if (!mainland) return listOfNotNull(this, neoForgeCDNUrl)
 
     val mirrorUrl = REPLACE_MIRROR_HOLDERS.entries.firstOrNull { (origin, _) ->
         this.startsWith(origin)
@@ -50,12 +69,17 @@ fun String.mapBMCLMirrorUrls(): List<String> {
         replaceFirst(origin, mirror)
     }
 
+    //assets 在镜像策略下仍以官方源优先，连不通再回退镜像
+    if (priority == MirrorPriority.MIRROR_FIRST &&
+        mirrorUrl != null && mirrorUrl != this &&
+        mirrorUrl.startsWith(BMCLAPI.ASSETS.url)
+    ) {
+        return listOf(this, mirrorUrl) + listOfNotNull(neoForgeCDNUrl)
+    }
+
     return orderCandidates(
         official = this,
         mirror = mirrorUrl,
-        priority = resolveMirrorPriority(
-            source = AllSettings.gameDownloadSource.getValue(),
-            mainland = true
-        )
-    )
+        priority = priority
+    ) + listOfNotNull(neoForgeCDNUrl)
 }

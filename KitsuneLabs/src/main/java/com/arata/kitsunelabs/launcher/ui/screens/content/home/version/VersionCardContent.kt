@@ -1,13 +1,11 @@
 package com.arata.kitsunelabs.launcher.ui.screens.content.home.version
 
-import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -29,6 +27,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
@@ -47,7 +46,10 @@ import com.arata.kitsunelabs.ui.cardgrid.model.CardState
 import com.arata.kitsunelabs.launcher.R
 import com.arata.kitsunelabs.launcher.game.version.installed.Version
 import com.arata.kitsunelabs.launcher.ui.components.LittleTextLabel
+import com.arata.kitsunelabs.launcher.ui.components.MarqueeText
+import com.arata.kitsunelabs.launcher.ui.components.marquee
 import com.arata.kitsunelabs.launcher.ui.screens.content.elements.VersionIconImage
+import com.arata.kitsunelabs.launcher.ui.screens.content.home.CardIconShape
 
 /** 版本卡片启动回调 */
 val LocalHomeCardLauncher = staticCompositionLocalOf<(Version) -> Unit> { {} }
@@ -64,7 +66,6 @@ private val DetailItemGap = 2.dp
 /**
  * 版本卡片内容
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun CardState.VersionCardContent(cardId: String) {
     val states by VersionCardManager.cards.collectAsStateWithLifecycle()
@@ -216,7 +217,9 @@ private fun TallContent(
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     VersionIconImage(
-                        modifier = Modifier.size(iconSize),
+                        modifier = Modifier
+                            .size(iconSize)
+                            .clip(CardIconShape),
                         version = version
                     )
                     Column(
@@ -270,7 +273,7 @@ private fun InfoRow(version: Version) {
     Row(
         modifier = Modifier
             .alpha(0.7f)
-            .basicMarquee(iterations = Int.MAX_VALUE),
+            .marquee(),
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Text(
@@ -298,11 +301,8 @@ private fun CardNameText(
     version: Version?
 ) {
     card?.record?.versionName?.let { name ->
-        Text(
-            modifier = modifier
-                .basicMarquee(iterations = Int.MAX_VALUE)
-                .then(if (version == null) Modifier.alpha(0.55f) else Modifier),
-            maxLines = 1,
+        MarqueeText(
+            modifier = modifier.let { if (version == null) it.alpha(0.55f) else it },
             text = name,
             style = MaterialTheme.typography.labelLarge
         )
@@ -327,7 +327,9 @@ private fun RowContent(
         verticalAlignment = Alignment.CenterVertically
     ) {
         VersionIconImage(
-            modifier = Modifier.size(iconSize),
+            modifier = Modifier
+                .size(iconSize)
+                .clip(CardIconShape),
             version = version
         )
         CardTexts(

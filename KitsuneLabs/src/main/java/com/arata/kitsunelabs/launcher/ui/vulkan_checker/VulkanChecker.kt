@@ -25,10 +25,10 @@ import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.arata.kitsunelabs.launcher.R
 import com.arata.kitsunelabs.launcher.game.version.installed.Version
+import com.arata.kitsunelabs.launcher.ui.components.AppDialog
 import com.arata.kitsunelabs.launcher.ui.components.SimpleAlertDialog
 import com.arata.kitsunelabs.launcher.ui.components.fadeEdge
 import com.arata.kitsunelabs.launcher.ui.components.rememberDialogMaxHeight
@@ -61,7 +61,7 @@ fun VulkanChecker(
             )
         }
         is VCOperation.Result -> {
-            Dialog(
+            AppDialog(
                 onDismissRequest = {},
                 properties = DialogProperties(
                     usePlatformDefaultWidth = false,

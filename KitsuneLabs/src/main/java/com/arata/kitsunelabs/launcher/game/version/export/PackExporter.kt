@@ -11,7 +11,6 @@ import com.arata.kitsunelabs.launcher.coroutine.buildPhase
 import com.arata.kitsunelabs.launcher.game.version.export.platform.CurseForgePackExporter
 import com.arata.kitsunelabs.launcher.game.version.export.platform.MCBBSPackExporter
 import com.arata.kitsunelabs.launcher.game.version.export.platform.ModrinthPackExporter
-import com.arata.kitsunelabs.launcher.game.version.export.platform.MultiMCPackExporter
 import com.arata.kitsunelabs.launcher.game.version.installed.Version
 import com.arata.kitsunelabs.launcher.path.PathManager
 import com.arata.kitsunelabs.launcher.ui.androidText
@@ -43,7 +42,6 @@ class PackExporter(
         PackType.MCBBS -> MCBBSPackExporter()
         PackType.Modrinth -> ModrinthPackExporter()
         PackType.CurseForge -> CurseForgePackExporter()
-        PackType.MultiMC -> MultiMCPackExporter()
     }
 
     /**

@@ -30,7 +30,7 @@ import com.arata.kitsunelabs.launcher.ui.components.MarqueeText
 import com.arata.kitsunelabs.launcher.ui.screens.TitledNavKey
 import com.arata.kitsunelabs.launcher.ui.screens.main.control_editor.InfoLayoutItem
 import com.arata.kitsunelabs.launcher.ui.screens.main.control_editor.InfoLayoutTextItem
-import com.arata.kitsunelabs.launcher.utils.string.isNotEmptyOrBlank
+import com.arata.kitsunelabs.launcher.ui.screens.main.control_editor.orUnspecified
 
 /**
  * 为控件选择外观
@@ -133,7 +133,7 @@ private fun ChoseStyleItem(
             Spacer(modifier = Modifier.height(4.dp))
             MarqueeText(
                 modifier = Modifier.fillMaxWidth(),
-                text = style.name.takeIf { it.isNotEmptyOrBlank() } ?: stringResource(R.string.generic_unspecified),
+                text = style.name.orUnspecified(),
                 textAlign = TextAlign.Center
             )
             RadioButton(

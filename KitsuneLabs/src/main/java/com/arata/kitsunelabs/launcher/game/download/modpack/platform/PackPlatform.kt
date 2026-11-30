@@ -4,7 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.res.painterResource
 import com.arata.kitsunelabs.launcher.R
-import com.arata.kitsunelabs.launcher.game.download.assets.platform.Platform
+import com.arata.kitsunelabs.launcher.game.download.addon.platform.Platform
 
 /**
  * 启动器支持的整合包格式

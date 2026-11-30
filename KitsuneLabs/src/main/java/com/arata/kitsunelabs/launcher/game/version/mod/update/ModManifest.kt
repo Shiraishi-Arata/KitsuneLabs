@@ -1,6 +1,6 @@
 package com.arata.kitsunelabs.launcher.game.version.mod.update
 
-import com.arata.kitsunelabs.launcher.game.download.assets.platform.PlatformVersion
+import com.arata.kitsunelabs.launcher.game.download.addon.platform.PlatformVersion
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update

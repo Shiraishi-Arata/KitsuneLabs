@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -29,12 +28,10 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
 import androidx.navigation3.runtime.entryProvider
-import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
-import androidx.navigation3.ui.NavDisplay
 import com.google.gson.JsonSyntaxException
 import com.arata.kitsunelabs.launcher.R
-import com.arata.kitsunelabs.launcher.game.download.assets.platform.PlatformClasses
-import com.arata.kitsunelabs.launcher.game.download.assets.platform.PlatformVersion
+import com.arata.kitsunelabs.launcher.game.download.addon.platform.PlatformClasses
+import com.arata.kitsunelabs.launcher.game.download.addon.platform.PlatformVersion
 import com.arata.kitsunelabs.launcher.game.download.jvm_server.JvmCrashException
 import com.arata.kitsunelabs.launcher.game.download.jvm_server.isProcessStartRefused
 import com.arata.kitsunelabs.launcher.game.download.modpack.install.ModPackInfo
@@ -42,17 +39,19 @@ import com.arata.kitsunelabs.launcher.game.download.modpack.install.ModPackInsta
 import com.arata.kitsunelabs.launcher.game.version.download.DownloadFailedException
 import com.arata.kitsunelabs.launcher.game.version.installed.VersionsManager
 import com.arata.kitsunelabs.launcher.notification.NotificationManager
+import com.arata.kitsunelabs.launcher.ui.components.AppAlertDialog
 import com.arata.kitsunelabs.launcher.ui.components.MarqueeText
 import com.arata.kitsunelabs.launcher.ui.components.NotificationCheck
 import com.arata.kitsunelabs.launcher.ui.components.SimpleAlertDialog
 import com.arata.kitsunelabs.launcher.ui.components.SimpleEditDialog
 import com.arata.kitsunelabs.launcher.ui.components.fadeEdge
 import com.arata.kitsunelabs.launcher.ui.components.verticalScrollWithBar
+import com.arata.kitsunelabs.launcher.ui.screens.NestedNavDisplay
 import com.arata.kitsunelabs.launcher.ui.screens.NestedNavKey
 import com.arata.kitsunelabs.launcher.ui.screens.NormalNavKey
 import com.arata.kitsunelabs.launcher.ui.screens.TitledNavKey
-import com.arata.kitsunelabs.launcher.ui.screens.content.download.assets.download.DownloadAssetsScreen
-import com.arata.kitsunelabs.launcher.ui.screens.content.download.assets.search.SearchModPackScreen
+import com.arata.kitsunelabs.launcher.ui.screens.content.download.addon.download.DownloadAddonScreen
+import com.arata.kitsunelabs.launcher.ui.screens.content.download.addon.search.SearchModPackScreen
 import com.arata.kitsunelabs.launcher.ui.screens.content.elements.TitleTaskFlowDialog
 import com.arata.kitsunelabs.launcher.ui.screens.content.elements.isFilenameInvalid
 import com.arata.kitsunelabs.launcher.ui.screens.navigateTo
@@ -270,14 +269,14 @@ fun DownloadModPackScreen(
     )
 
     if (backStack.isNotEmpty()) {
-        NavDisplay(
+        NestedNavDisplay(
+            ownerKey = key,
             backStack = backStack,
             modifier = Modifier.fillMaxSize(),
             onBack = {
                 onBack(backStack)
             },
-            entryDecorators = listOf(
-                rememberSaveableStateHolderNavEntryDecorator(),
+            extraDecorators = listOf(
                 rememberViewModelStoreNavEntryDecorator()
             ),
             transitionSpec = rememberTransitionSpec(),
@@ -293,22 +292,22 @@ fun DownloadModPackScreen(
                         eventViewModel = eventViewModel
                     ) { platform, projectId, iconUrl ->
                         backStack.navigateTo(
-                            NormalNavKey.DownloadAssets(platform, projectId, PlatformClasses.MOD_PACK, iconUrl)
+                            NormalNavKey.DownloadAddon(platform, projectId, PlatformClasses.MOD_PACK, iconUrl)
                         )
                     }
                 }
-                entry<NormalNavKey.DownloadAssets> { assetsKey ->
-                    DownloadAssetsScreen(
+                entry<NormalNavKey.DownloadAddon> { addonKey ->
+                    DownloadAddonScreen(
                         mainScreenKey = mainScreenKey,
                         parentScreenKey = key,
                         parentCurrentKey = downloadScreenKey,
                         currentKey = downloadModPackScreenKey,
-                        key = assetsKey,
+                        key = addonKey,
                         eventViewModel = eventViewModel,
                         onItemClicked = { _, version, iconUrl, _ ->
                             if (viewModel.installOperation !is ModPackInstallOperation.None) {
                                 //不是待安装状态，拒绝此次安装
-                                return@DownloadAssetsScreen
+                                return@DownloadAddonScreen
                             }
                             viewModel.installOperation = if (!NotificationManager.checkNotificationEnabled(context)) {
                                 //警告通知权限
@@ -411,7 +410,7 @@ private fun ModPackInstallOperation(
             val dismiss = {
                 updateOperation(ModPackInstallOperation.None)
             }
-            AlertDialog(
+            AppAlertDialog(
                 onDismissRequest = dismiss,
                 title = {
                     Text(text = stringResource(R.string.download_install_error_title))

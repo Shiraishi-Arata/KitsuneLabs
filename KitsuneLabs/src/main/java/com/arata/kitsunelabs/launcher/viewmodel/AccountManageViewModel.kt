@@ -24,14 +24,17 @@ import com.arata.kitsunelabs.launcher.game.account.microsoftLogin
 import com.arata.kitsunelabs.launcher.game.account.refreshMicrosoft
 import com.arata.kitsunelabs.launcher.game.account.wardrobe.EmptyCape
 import com.arata.kitsunelabs.launcher.game.account.wardrobe.SkinModelType
+import com.arata.kitsunelabs.launcher.game.account.wardrobe.SkinType
 import com.arata.kitsunelabs.launcher.game.account.wardrobe.capeLocalRes
 import com.arata.kitsunelabs.launcher.game.account.wardrobe.getLocalUUIDWithSkinModel
 import com.arata.kitsunelabs.launcher.game.account.wardrobe.isSlimModel
+import com.arata.kitsunelabs.launcher.game.account.wardrobe.isValid
 import com.arata.kitsunelabs.launcher.game.account.wardrobe.validateSkinFile
 import com.arata.kitsunelabs.launcher.game.account.yggdrasil.PlayerProfile
 import com.arata.kitsunelabs.launcher.game.account.yggdrasil.cacheAllCapes
 import com.arata.kitsunelabs.launcher.game.account.yggdrasil.changeCape
 import com.arata.kitsunelabs.launcher.game.account.yggdrasil.executeWithAuthorization
+import com.arata.kitsunelabs.launcher.game.account.yggdrasil.findUsing
 import com.arata.kitsunelabs.launcher.game.account.yggdrasil.getFile
 import com.arata.kitsunelabs.launcher.game.account.yggdrasil.getPlayerProfile
 import com.arata.kitsunelabs.launcher.game.account.yggdrasil.uploadSkin
@@ -54,6 +57,7 @@ import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -96,7 +100,9 @@ sealed interface AccountManageIntent {
 
     /** 执行微软登录流程 */
     data class PerformMicrosoftLogin(
+        val useSystemBrowser: Boolean,
         val toWeb: (url: String) -> Unit,
+        val toSystemBrowser: (url: String) -> Unit,
         val backToMain: () -> Unit,
         val checkIfInWebScreen: () -> Boolean
     ) : AccountManageIntent
@@ -237,7 +243,7 @@ class AccountManageViewModel @AssistedInject constructor(
             accounts = accounts,
             currentAccount = currentAccount,
             authServers = authServers,
-            accountCapeOpMap = accountCapeOpMap
+        _accountCapeOpMap
         )
     }.stateIn(
         scope = viewModelScope,
@@ -249,7 +255,7 @@ class AccountManageViewModel @AssistedInject constructor(
         val accounts: List<Account> = emptyList(),
         val currentAccount: Account? = null,
         val authServers: List<AuthServer> = emptyList(),
-        val accountCapeOpMap: Map<String, List<PlayerProfile.Cape>> = emptyMap()
+        _accountCapeOpMap
     )
 
     /**
@@ -366,25 +372,31 @@ class AccountManageViewModel @AssistedInject constructor(
             runCatching {
                 context.copyLocalFile(intent.uri, cacheFile)
                 validateSkinFile(cacheFile)
-            }.onSuccess { isValid ->
-                if (!isValid) {
-                    emitError(
-                        androidText(R.string.generic_warning),
-                        androidText(R.string.account_change_skin_invalid)
-                    )
-                    return@onSuccess
-                }
-                val recommendedModel = if (cacheFile.isSlimModel()) {
-                    SkinModelType.ALEX
-                } else {
-                    SkinModelType.STEVE
+            }.onSuccess { skinType ->
+                val data = when (skinType) {
+                    SkinType.DualLayer -> {
+                        val type = if (cacheFile.isSlimModel()) {
+                            SkinModelType.ALEX
+                        } else {
+                            SkinModelType.STEVE
+                        }
+                        ChangeSkin.SkinModel.Model(type)
+                    }
+                    SkinType.Classic -> ChangeSkin.SkinModel.Rejected
+                    SkinType.Invalid -> {
+                        emitError(
+                            androidText(R.string.generic_warning),
+                            androidText(R.string.account_change_skin_invalid)
+                        )
+                        return@onSuccess
+                    }
                 }
 
                 _accountSkinDialogState.update {
                     it.copy(
                         pendingSkinData = ChangeSkin.ChangeSkinData(
                             cacheFile = cacheFile,
-                            skinModel = recommendedModel
+                            data = data
                         )
                     )
                 }
@@ -420,9 +432,11 @@ class AccountManageViewModel @AssistedInject constructor(
     private fun performMicrosoftLogin(intent: AccountManageIntent.PerformMicrosoftLogin) {
         microsoftLogin(
             context,
-            intent.toWeb,
-            intent.backToMain,
-            intent.checkIfInWebScreen,
+            useSystemBrowser = intent.useSystemBrowser,
+            toWeb = intent.toWeb,
+            toSystemBrowser = intent.toSystemBrowser,
+            backToMain = intent.backToMain,
+            checkIfInWebScreen = intent.checkIfInWebScreen,
             { onIntent(AccountManageIntent.UpdateMicrosoftLoginOp(it)) },
             showToast = ::emitToast,
             { emitError(it.title, it.message) }
@@ -445,7 +459,7 @@ class AccountManageViewModel @AssistedInject constructor(
                 id = account.uniqueUUID,
                 dispatcher = Dispatchers.IO,
                 task = {
-                    if (validateSkinFile(file)) {
+                    if (validateSkinFile(file).isValid()) {
                         onIntent(
                             AccountManageIntent.UploadMicrosoftSkin(
                                 account = account,
@@ -551,8 +565,27 @@ class AccountManageViewModel @AssistedInject constructor(
                         task.updateMessage(androidText(R.string.account_change_cape_cache_all))
                         cacheAllCapes(profile)
                         //同时更新本地的皮肤/披风
-                        account.downloadYggdrasil()
+                        runCatching {
+                            account.downloadYggdrasil(refresh = false)
+                        }.onFailure { e ->
+                            if (e is CancellationException) throw e
+                        }
+
+                        val activeCape = profile.capes.findUsing()
+                        val targetCape = account.getCapeFile()
+                        if (activeCape != null) {
+                            val activeCapeFile = activeCape.getFile(PathManager.DIR_ACCOUNT_CAPE)
+                            if (activeCapeFile.exists()) {
+                                runCatching {
+                                    activeCapeFile.copyTo(targetCape, overwrite = true)
+                                }
+                            }
+                        } else {
+                            FileUtils.deleteQuietly(targetCape)
+                        }
+
                         _accountCapeOpMap.update { it + (account.uniqueUUID to profile.capes) }
+                        AccountsManager.refreshWardrobe()
                     }, onRefreshRequest = {
                         account.refreshMicrosoft(task = task, coroutineContext = coroutineContext)
                         AccountsManager.suspendSaveAccount(account)
@@ -761,7 +794,7 @@ class AccountManageViewModel @AssistedInject constructor(
         val skinFile = account.getSkinFile()
 
         TaskSystem.submitTask(Task.runTask(dispatcher = Dispatchers.IO, task = {
-            if (validateSkinFile(file)) {
+            if (validateSkinFile(file).isValid()) {
                 account.skinModelType = model
                 account.profileId = getLocalUUIDWithSkinModel(account.username, model)
                 file.copyTo(skinFile, true)

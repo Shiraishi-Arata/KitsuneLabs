@@ -25,9 +25,9 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.arata.kitsunelabs.launcher.R
+import com.arata.kitsunelabs.launcher.ui.components.AppDialog
 import com.arata.kitsunelabs.launcher.ui.components.MarkdownView
 import com.arata.kitsunelabs.launcher.ui.components.defaultRichTextStyle
 import com.arata.kitsunelabs.launcher.ui.components.rememberDialogMaxHeight
@@ -56,7 +56,7 @@ fun UpgradeDialog(
         data.getCurrentCouldDrive(Locale.getDefault())
     }
 
-    Dialog(
+    AppDialog(
         onDismissRequest = onDismissRequest,
         properties = DialogProperties(
             usePlatformDefaultWidth = false

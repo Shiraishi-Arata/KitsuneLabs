@@ -1,10 +1,10 @@
 package com.arata.kitsunelabs.launcher.game.addons.modloader.modlike
 
-import com.arata.kitsunelabs.launcher.game.download.assets.platform.mirroredModrinthSource
-import com.arata.kitsunelabs.launcher.game.download.assets.platform.mirroredPlatformSearcher
-import com.arata.kitsunelabs.launcher.game.download.assets.platform.modrinth.models.ModrinthVersion
-import com.arata.kitsunelabs.launcher.game.download.assets.platform.modrinth.models.getPrimary
-import com.arata.kitsunelabs.launcher.ui.screens.content.download.assets.elements.initAllGeneric
+import com.arata.kitsunelabs.launcher.game.download.addon.platform.mirroredModrinthSource
+import com.arata.kitsunelabs.launcher.game.download.addon.platform.mirroredPlatformSearcher
+import com.arata.kitsunelabs.launcher.game.download.addon.platform.modrinth.models.ModrinthVersion
+import com.arata.kitsunelabs.launcher.game.download.addon.platform.modrinth.models.getPrimary
+import com.arata.kitsunelabs.launcher.ui.screens.content.download.addon.elements.initAllGeneric
 import com.arata.kitsunelabs.launcher.utils.logging.Logger
 import kotlinx.coroutines.CancellationException
 

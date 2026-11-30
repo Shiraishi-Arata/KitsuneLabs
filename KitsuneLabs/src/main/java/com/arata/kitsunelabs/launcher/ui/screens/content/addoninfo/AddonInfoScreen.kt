@@ -1,0 +1,113 @@
+package com.arata.kitsunelabs.launcher.ui.screens.content.addoninfo
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
+import androidx.navigation3.runtime.entryProvider
+import com.arata.kitsunelabs.launcher.game.download.addon.downloadDependenciesForVersions
+import com.arata.kitsunelabs.launcher.game.download.addon.downloadSingleForVersions
+import com.arata.kitsunelabs.launcher.ui.screens.NestedNavDisplay
+import com.arata.kitsunelabs.launcher.ui.screens.NestedNavKey
+import com.arata.kitsunelabs.launcher.ui.screens.NormalNavKey
+import com.arata.kitsunelabs.launcher.ui.screens.TitledNavKey
+import com.arata.kitsunelabs.launcher.ui.screens.content.download.addon.download.DownloadAddonScreen
+import com.arata.kitsunelabs.launcher.ui.screens.content.download.addon.elements.DownloadSingleOperation
+import com.arata.kitsunelabs.launcher.ui.screens.navigateTo
+import com.arata.kitsunelabs.launcher.ui.screens.onBack
+import com.arata.kitsunelabs.launcher.ui.screens.rememberTransitionSpec
+import com.arata.kitsunelabs.launcher.utils.network.isUsingMobileData
+import com.arata.kitsunelabs.launcher.viewmodel.ErrorViewModel
+import com.arata.kitsunelabs.launcher.viewmodel.EventViewModel
+
+/**
+ * Addons资源信息屏幕 独立于下载页面的导航栈
+ */
+@Composable
+fun AddonInfoScreen(
+    key: NestedNavKey.AddonInfo,
+    mainScreenKey: TitledNavKey?,
+    addonInfoScreenKey: TitledNavKey?,
+    eventViewModel: EventViewModel,
+    submitError: (ErrorViewModel.ThrowableMessage) -> Unit,
+) {
+    val backStack = key.backStack
+    val stackTopKey = backStack.lastOrNull()
+    LaunchedEffect(stackTopKey) {
+        key.currentKey = stackTopKey
+    }
+
+    val context = LocalContext.current
+
+    // 下载资源操作
+    var operation by remember { mutableStateOf<DownloadSingleOperation>(DownloadSingleOperation.None) }
+    DownloadSingleOperation(
+        operation = operation,
+        changeOperation = { operation = it },
+        doInstall = { classes, version, gameVersions, dependencies ->
+            downloadSingleForVersions(
+                version = version,
+                versions = gameVersions,
+                folder = classes.versionFolder.folderName,
+                submitError = submitError
+            )
+            downloadDependenciesForVersions(
+                requests = dependencies,
+                versions = gameVersions,
+                submitError = submitError
+            )
+        },
+        onDependencyClicked = { platform, projectId, classes ->
+            backStack.navigateTo(
+                NormalNavKey.DownloadAddon(platform, projectId, classes)
+            )
+        }
+    )
+
+    if (backStack.isNotEmpty()) {
+        NestedNavDisplay(
+            ownerKey = key,
+            backStack = backStack,
+            modifier = Modifier.fillMaxSize(),
+            onBack = {
+                onBack(backStack)
+            },
+            extraDecorators = listOf(
+                rememberViewModelStoreNavEntryDecorator()
+            ),
+            transitionSpec = rememberTransitionSpec(),
+            popTransitionSpec = rememberTransitionSpec(),
+            entryProvider = entryProvider {
+                entry<NormalNavKey.DownloadAddon> { addonKey ->
+                    DownloadAddonScreen(
+                        mainScreenKey = mainScreenKey,
+                        parentScreenKey = key,
+                        parentCurrentKey = mainScreenKey,
+                        currentKey = addonInfoScreenKey,
+                        key = addonKey,
+                        eventViewModel = eventViewModel,
+                        onItemClicked = { classes, version, _, deps ->
+                            operation = if (isUsingMobileData(context)) {
+                                DownloadSingleOperation.WarningForMobileData(classes, version, deps)
+                            } else {
+                                DownloadSingleOperation.SelectVersion(classes, version, deps)
+                            }
+                        },
+                        nestedNavKeyClass = NestedNavKey.AddonInfo::class.java,
+                        versionsUIWeight = 7f,
+                        projectUIWeight = 3f,
+                    )
+                }
+            }
+        )
+    } else {
+        Box(Modifier.fillMaxSize())
+    }
+}

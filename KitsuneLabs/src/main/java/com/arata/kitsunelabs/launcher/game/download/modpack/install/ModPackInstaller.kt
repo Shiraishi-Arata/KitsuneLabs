@@ -8,8 +8,8 @@ import com.arata.kitsunelabs.launcher.coroutine.TaskLogOutput
 import com.arata.kitsunelabs.launcher.coroutine.TitledTask
 import com.arata.kitsunelabs.launcher.coroutine.addTask
 import com.arata.kitsunelabs.launcher.coroutine.buildPhase
-import com.arata.kitsunelabs.launcher.game.download.assets.platform.PlatformVersion
-import com.arata.kitsunelabs.launcher.game.download.assets.platform.mcim.mapMCIMMirrorUrls
+import com.arata.kitsunelabs.launcher.game.download.addon.platform.PlatformVersion
+import com.arata.kitsunelabs.launcher.game.download.addon.platform.mcim.mapMCIMMirrorUrls
 import com.arata.kitsunelabs.launcher.game.download.game.GameDownloadInfo
 import com.arata.kitsunelabs.launcher.game.download.game.GameInstaller
 import com.arata.kitsunelabs.launcher.game.version.installed.VersionConfig
@@ -309,7 +309,7 @@ class ModPackInstaller(
             }
 
             //创建版本信息
-            VersionConfig.createIsolation(targetClientDir).apply {
+            VersionConfig.createIsolationForModPack(targetClientDir).apply {
                 this.versionSummary = modpackInfo.summary ?: "" //整合包描述
                 this.ramAllocation = modpackInfo.ram ?: -1
             }.save()

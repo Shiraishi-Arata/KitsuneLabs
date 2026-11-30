@@ -23,23 +23,29 @@ import com.arata.kitsunelabs.launcher.game.multirt.RuntimesManager
 import com.arata.kitsunelabs.launcher.game.plugin.Plugin
 import com.arata.kitsunelabs.launcher.game.plugin.driver.DriverPluginManager
 import com.arata.kitsunelabs.launcher.game.plugin.renderer.RendererPluginManager
+import com.arata.kitsunelabs.launcher.game.renderer.ConfigurableRenderer
+import com.arata.kitsunelabs.launcher.game.renderer.RendererLaunchConfig
 import com.arata.kitsunelabs.launcher.game.renderer.Renderers
-import com.arata.kitsunelabs.launcher.game.renderer.renderers.GL4ESRenderer
-import com.arata.kitsunelabs.launcher.game.renderer.renderers.NGGL4ESRenderer
+import com.arata.kitsunelabs.launcher.game.renderer.getSfpewLibraryPath
+import com.arata.kitsunelabs.launcher.game.renderer.isSfpewEnabledFor
+import com.arata.kitsunelabs.launcher.game.renderer.prepareRendererLaunchConfig
 import com.arata.kitsunelabs.launcher.game.support.touch_controller.ControllerProxy
+import com.arata.kitsunelabs.launcher.game.version.installed.GraphicsApi
 import com.arata.kitsunelabs.launcher.game.version.installed.Version
 import com.arata.kitsunelabs.launcher.game.version.installed.VersionInfoParser
+import com.arata.kitsunelabs.launcher.game.version.installed.utils.isLowerVer
 import com.arata.kitsunelabs.launcher.game.versioninfo.models.GameManifest
 import com.arata.kitsunelabs.launcher.path.LibPath
 import com.arata.kitsunelabs.launcher.path.PathManager
-import com.arata.kitsunelabs.launcher.setting.AllSettings
+import com.arata.kitsunelabs.launcher.setting.GameSettings
 import com.arata.kitsunelabs.launcher.utils.GSON
 import com.arata.kitsunelabs.launcher.utils.device.Architecture
 import com.arata.kitsunelabs.launcher.utils.file.child
 import com.arata.kitsunelabs.launcher.utils.file.ensureDirectorySilently
 import com.arata.kitsunelabs.launcher.utils.logging.Logger
-import com.arata.kitsunelabs.launcher.utils.string.isBiggerTo
 import com.arata.kitsunelabs.launcher.utils.string.isEqualTo
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.parcelize.Parcelize
 import org.lwjgl.glfw.CallbackBridge
 import java.io.File
@@ -64,6 +70,7 @@ class GameLauncher(
 ) : Launcher(onExit, openPath) {
     private lateinit var gameManifest: GameManifest
     private var jnaDir: File? = null
+    private var configuredRenderer: RendererLaunchConfig? = null
     private val offlineServer = OfflineYggdrasilServer(0)
 
     private val version = config.version
@@ -76,15 +83,27 @@ class GameLauncher(
         config.account
     }
 
+    /**
+     * 初始化渲染器设置、自定义配置
+     */
+    suspend fun initRendererConfig() {
+        if (!Renderers.isCurrentRendererValid()) {
+            val renderer = Renderers.setCurrentRenderer(version.getRenderer())
+            version.setRendererInfo(renderer.getRendererName(), renderer is Plugin)
+        }
+
+        configuredRenderer = withContext(Dispatchers.IO) {
+            (Renderers.getCurrentRenderer() as? ConfigurableRenderer)?.let { renderer ->
+                prepareRendererLaunchConfig(renderer, version)
+            }
+        }
+    }
+
     override fun exit() {
         offlineServer.stop()
     }
 
     override suspend fun launch(screenSize: IntSize): Int {
-        if (!Renderers.isCurrentRendererValid()) {
-            Renderers.setCurrentRenderer(version.getRenderer())
-        }
-
         val manifest = GSON.fromJson(File(version.getVersionPath(), "${version.getVersionName()}.json").readText(), GameManifest::class.java)
         val clientJar = manifest.inheritsFrom?.let { inheritsFrom ->
             //FIXME: 依赖的是一个原版ID的版本，但这个版本可能是用户自行安装的，只是版本名称与ID一致，不保证客户端真的是对应版本
@@ -113,7 +132,7 @@ class GameLauncher(
 
         CallbackBridge.nativeSetUseInputStackQueue(gameManifest.arguments != null)
 
-        val customArgs = version.getJvmArgs().takeIf { it.isNotBlank() } ?: AllSettings.jvmArgs.getValue()
+        val customArgs = version.getJvmArgs().takeIf { it.isNotBlank() } ?: GameSettings.jvmArgs.getValue()
         val javaRuntime = getRuntime()
 
         printLauncherInfo(
@@ -159,6 +178,7 @@ class GameLauncher(
         val envMap = super.initEnv(screenSize)
 
         envMap["DRIVER_PATH"] = DriverPluginManager.getDriver(version.getDriver()).path
+        envMap["POJAV_ZINK_PREFER_SYSTEM_DRIVER"] = if (version.isZinkPreferSystemDriverEnabled()) "1" else "0"
 
         checkAndUsedJSPH(envMap, runtime)
         version.getVersionInfo()?.loaderInfos?.forEach { info ->
@@ -167,7 +187,7 @@ class GameLauncher(
             }
         }
         if (Renderers.isCurrentRendererValid()) {
-            setRendererEnv(envMap)
+            setRendererEnv(envMap, version, configuredRenderer)
         }
         envMap["ZALITH_VERSION_CODE"] = BuildConfig.VERSION_CODE.toString()
 
@@ -202,7 +222,7 @@ class GameLauncher(
     override fun progressFinalUserArgs(args: MutableList<String>, ramAllocation: Int) {
         super.progressFinalUserArgs(args, version.getRamAllocation(activity))
         if (Renderers.isCurrentRendererValid()) {
-            args.add("-Dorg.lwjgl.opengl.libname=${getRendererLibrary()}")
+            args.add("-Dorg.lwjgl.opengl.libname=${getGameRendererLibrary(version, configuredRenderer)}")
         }
     }
 
@@ -217,6 +237,17 @@ class GameLauncher(
         val gameDirPath = version.getGameDir()
 
         disableSplash(gameDirPath)
+
+        version.getVersionInfo()?.let { versionInfo ->
+            if (
+                versionInfo.hasLoader(ModLoader.NEOFORGE) &&
+                !versionInfo.minecraftVersion.isLowerVer("26.2") &&
+                version.getGraphicsApi() != GraphicsApi.OPENGL
+            ) {
+                // Vulkan 与 FML 早期窗口的交接尚不兼容
+                disableFmlEarlyWindow(gameDirPath)
+            }
+        }
 
         //初始化运行环境
         this.runtime = runtime
@@ -298,21 +329,14 @@ class GameLauncher(
         val versionRuntime = version.getJavaRuntime().takeIf { it.isNotEmpty() } ?: ""
         if (versionRuntime.isNotEmpty()) return versionRuntime
 
-        val runtime = AllSettings.javaRuntime.getValue()
+        val runtime = GameSettings.javaRuntime.getValue()
         val pickedRuntime = RuntimesManager.loadRuntime(runtime)
 
-        if (AllSettings.autoPickJavaRuntime.getValue()) {
+        if (GameSettings.autoPickJavaRuntime.getValue()) {
             val loaderInfo = version.getVersionInfo()?.primaryLoader
             //开启了自动选择，根据游戏需求的版本做选择
             val targetJavaVersion = when (loaderInfo?.loader) {
                 ModLoader.BABRIC -> 17 //Babric 推荐使用 17
-                ModLoader.CLEANROOM -> {
-                    if (loaderInfo.version.isBiggerTo("0.4.4-alpha")) {
-                        25 //0.5.0-alpha 及以上要求使用 25
-                    } else {
-                        21 //0.4.4-alpha 及以下要求使用 21
-                    }
-                }
                 else -> gameManifest.javaVersion?.majorVersion ?: 8
             }
             if (pickedRuntime.javaVersion == 0 || pickedRuntime.javaVersion < targetJavaVersion) {
@@ -355,6 +379,48 @@ class GameLauncher(
             }
         }
     }
+
+    /**
+     * 在可能使用 Vulkan 后端时关闭 FML 的早期加载窗口
+     */
+    private fun disableFmlEarlyWindow(dir: File) {
+        File(dir, "config").let { configDir ->
+            if (configDir.ensureDirectorySilently()) {
+                val fmlToml = configDir.child("fml.toml")
+                val disabledLine = "earlyWindowControl = false"
+                runCatching {
+                    if (!fmlToml.isFile) {
+                        fmlToml.writeText("$disabledLine\n")
+                        return@runCatching
+                    }
+
+                    val lines = fmlToml.readLines()
+                    val keyLine = lines.find { it.trim().startsWith("earlyWindowControl") }
+                    if (keyLine == null) {
+                        fmlToml.writeText(
+                            lines.joinToString(separator = "\n", prefix = "$disabledLine\n", postfix = "\n")
+                        )
+                    } else {
+                        // 值可能带引号或行尾注释，取值前先截断
+                        val value = keyLine.substringAfter('=').substringBefore('#').trim().trim('"', '\'')
+                        if (value.equals("true", ignoreCase = true)) {
+                            // 仅改写该行的值，行内其余内容保留
+                            val fixedLine = keyLine.replaceFirst(Regex("true", RegexOption.IGNORE_CASE), "false")
+                            fmlToml.writeText(
+                                lines.joinToString(separator = "\n", postfix = "\n") { line ->
+                                    if (line == keyLine) fixedLine else line
+                                }
+                            )
+                        }
+                    }
+                }.onFailure {
+                    Logger.warning(TAG, "Could not disable FML early loading screen!", it)
+                }
+            } else {
+                Logger.warning(TAG, "Failed to create the configuration directory")
+            }
+        }
+    }
 }
 
 private fun checkAndUsedJSPH(envMap: MutableMap<String, String>, runtime: Runtime) {
@@ -367,7 +433,11 @@ private fun checkAndUsedJSPH(envMap: MutableMap<String, String>, runtime: Runtim
     }
 }
 
-private fun setRendererEnv(envMap: MutableMap<String, String>) {
+private fun setRendererEnv(
+    envMap: MutableMap<String, String>,
+    version: Version,
+    configuredRenderer: RendererLaunchConfig?,
+) {
     val renderer = Renderers.getCurrentRenderer()
     val rendererId = renderer.getRendererId()
 
@@ -382,33 +452,64 @@ private fun setRendererEnv(envMap: MutableMap<String, String>) {
         envMap["LIBGL_NORMALIZE"] = "1"
     }
 
-    envMap += renderer.getRendererEnv().value
+    if (renderer is ConfigurableRenderer) {
+        envMap += checkNotNull(configuredRenderer) {
+            "Renderer configuration has not been prepared"
+        }.environment
+    } else {
+        envMap += renderer.getRendererEnv().value
+    }
 
     renderer.getRendererEGL()?.let { eglName ->
         envMap["POJAVEXEC_EGL"] = eglName
 
-        // 指定 SDL EGL
-        val nativeLibPath = if (renderer is Plugin) {
-            renderer.getNativeLibPath()
+        val eglPath = if (eglName.startsWith("/")) {
+            // 路径不存在时不设置，交给 SDL 按自身默认解析
+            eglName
         } else {
-            PathManager.DIR_NATIVE_LIB
+            // eglName 已是绝对路径时直接使用，仅裸名拼接库目录
+            val nativeLibPath = if (renderer is Plugin) {
+                renderer.getNativeLibPath()
+            } else {
+                PathManager.DIR_NATIVE_LIB
+            }
+            "$nativeLibPath/$eglName"
         }
-        envMap["SDL_EGL_LIBRARY"] = "$nativeLibPath/$eglName"
+        if (eglPath.isNotEmpty() && File(eglPath).isFile()) {
+            envMap["SDL_EGL_LIBRARY"] = eglPath
+        }
     }
 
     envMap["POJAV_RENDERER"] = rendererId
 
+    if (isSfpewEnabledFor(renderer, version, configuredRenderer)) {
+        envMap["SFPEW_LAYER"] = "1"
+        envMap["SFPEW_EGL"] = envMap["SDL_EGL_LIBRARY"]
+            ?: envMap["POJAVEXEC_EGL"]
+            ?: "libEGL.so"
+        if (version.isSfpewRelaxedContextEnabled()) {
+            envMap["SFPEW_RELAXED_CONTEXT"] = "1"
+        }
+        val sfpewLibraryPath = getSfpewLibraryPath()
+        envMap["SDL_OPENGL_LIBRARY"] = sfpewLibraryPath
+        envMap["SDL_EGL_LIBRARY"] = sfpewLibraryPath
+    }
+
     if (RendererPluginManager.selectedRendererPlugin != null) return
 
-    if (renderer != GL4ESRenderer && renderer != NGGL4ESRenderer) {
-        envMap["MESA_LOADER_DRIVER_OVERRIDE"] = "zink"
+    if (renderer.mesaBased) {
+        // Mesa 系渲染器的 OSMesa 桥依据该变量定位 Mesa 库
+        envMap["LIB_MESA_NAME"] = getRendererLibrary() ?: "null"
         envMap["MESA_GLSL_CACHE_DIR"] = PathManager.DIR_CACHE.absolutePath
+    }
+
+    if (renderer.needsZinkDriverOverride) {
+        envMap["MESA_LOADER_DRIVER_OVERRIDE"] = "zink"
         envMap["MESA_GL_VERSION_OVERRIDE"] = "4.6"
         envMap["MESA_GLSL_VERSION_OVERRIDE"] = "460"
         envMap["force_glsl_extensions_warn"] = "true"
         envMap["allow_higher_compat_version"] = "true"
         envMap["allow_glsl_extension_directive_midshader"] = "true"
-        envMap["LIB_MESA_NAME"] = getRendererLibrary() ?: "null"
     }
 
     if (!envMap.containsKey("LIBGL_ES")) {
@@ -431,6 +532,16 @@ private fun setRendererEnv(envMap: MutableMap<String, String>) {
 private fun getRendererLibrary(): String? {
     return if (!Renderers.isCurrentRendererValid()) null
     else Renderers.getCurrentRenderer().getRendererLibrary()
+}
+
+private fun getGameRendererLibrary(version: Version, configuredRenderer: RendererLaunchConfig?): String? {
+    if (!Renderers.isCurrentRendererValid()) return null
+    val renderer = Renderers.getCurrentRenderer()
+    return if (isSfpewEnabledFor(renderer, version, configuredRenderer)) {
+        getSfpewLibraryPath()
+    } else {
+        renderer.getRendererLibrary()
+    }
 }
 
 /**

@@ -60,7 +60,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.arata.kitsunelabs.launcher.R
-import com.arata.kitsunelabs.launcher.setting.AllSettings
+import com.arata.kitsunelabs.launcher.setting.LauncherSettings
 import com.arata.kitsunelabs.launcher.ui.screens.content.elements.DisabledAlpha
 import com.arata.kitsunelabs.launcher.ui.screens.content.elements.backgroundGlass
 import com.arata.kitsunelabs.launcher.ui.theme.backgroundColor
@@ -70,7 +70,7 @@ import com.arata.kitsunelabs.launcher.ui.theme.onBackgroundColor
 import com.arata.kitsunelabs.launcher.ui.theme.onCardColor
 import com.arata.kitsunelabs.launcher.ui.theme.onItemColor
 import com.arata.kitsunelabs.launcher.utils.animation.getAnimateTween
-import com.arata.kitsunelabs.launcher.utils.animation.getAnimateTweenJellyBounce
+import com.arata.kitsunelabs.launcher.utils.animation.getEnterTween
 import java.text.DecimalFormat
 
 /**
@@ -142,7 +142,7 @@ fun MenuSubscreen(
             AnimatedVisibility(
                 visible = visible,
                 enter = fadeIn() + slideInHorizontally(
-                    animationSpec = getAnimateTweenJellyBounce()
+                    animationSpec = getEnterTween()
                 ) {
                     if (isRtl) -40 else 40
                   },
@@ -206,7 +206,7 @@ fun DualMenuSubscreen(
             AnimatedVisibility(
                 visible = visible,
                 enter = fadeIn() + slideInHorizontally(
-                    animationSpec = getAnimateTweenJellyBounce()
+                    animationSpec = getEnterTween()
                 ) {
                     if (isRtl) 40 else -40
                   },
@@ -243,7 +243,7 @@ fun DualMenuSubscreen(
             AnimatedVisibility(
                 visible = visible,
                 enter = fadeIn() + slideInHorizontally(
-                    animationSpec = getAnimateTweenJellyBounce()
+                    animationSpec = getEnterTween()
                 ) {
                     if (isRtl) -40 else 40
                   },
@@ -631,7 +631,7 @@ fun MenuSliderLayout(
     color: Color = itemColor(influencedByBackground),
     contentColor: Color = onItemColor(),
 ) {
-    val formatter = DecimalFormat(decimalFormat)
+    val formatter = remember(decimalFormat) { DecimalFormat(decimalFormat) }
     fun getTextString(value: Float) = formatter.format(value) + (suffix ?: "")
 
     val interactionSource = remember { MutableInteractionSource() }
@@ -704,7 +704,7 @@ fun MenuButtonLayout(
     shape: Shape = MaterialTheme.shapes.large,
     color: Color = itemColor(influencedByBackground),
     contentColor: Color = onItemColor(),
-    blur: Int = AllSettings.backgroundBlur.state,
+    blur: Int = LauncherSettings.backgroundBlur.state,
     onClick: () -> Unit = {},
     horizontalArrangement: Arrangement.Horizontal = Arrangement.Start,
     verticalAlignment: Alignment.Vertical = Alignment.Top,

@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -56,10 +55,11 @@ fun SimpleTextSlider(
     valueRange: ClosedFloatingPointRange<Float> = 0f..1f,
     fineTuningControl: Boolean = false,
     fineTuningStep: Float = 0.5f,
+    valueText: ((Float) -> String)? = null,
     appendContent: @Composable () -> Unit = {}
 ) {
-    val formatter = DecimalFormat(decimalFormat)
-    fun getTextString(value: Float) = "${if (toInt) {
+    val formatter = remember(decimalFormat) { DecimalFormat(decimalFormat) }
+    fun getTextString(value: Float) = valueText?.invoke(value) ?: "${if (toInt) {
         value.toInt()
     } else {
         formatter.format(value)
@@ -177,7 +177,6 @@ fun SimpleTextSlider(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun IndicatorSlider(
     modifier: Modifier = Modifier,

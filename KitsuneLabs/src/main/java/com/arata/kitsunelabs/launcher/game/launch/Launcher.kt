@@ -12,6 +12,7 @@ import com.arata.kitsunelabs.launcher.bridge.LoggerBridge
 import com.arata.kitsunelabs.launcher.bridge.ZLBridge
 import com.arata.kitsunelabs.launcher.bridge.ZLNativeInvoker
 import com.arata.kitsunelabs.launcher.components.Components
+import com.arata.kitsunelabs.launcher.components.InstallableItem
 import com.arata.kitsunelabs.launcher.components.UnpackComponentsTask
 import com.arata.kitsunelabs.launcher.context.GlobalContext
 import com.arata.kitsunelabs.launcher.game.multirt.Runtime
@@ -22,14 +23,14 @@ import com.arata.kitsunelabs.launcher.game.plugin.natives.NativePluginManager
 import com.arata.kitsunelabs.launcher.game.plugin.renderer.RendererPluginManager
 import com.arata.kitsunelabs.launcher.path.LibPath
 import com.arata.kitsunelabs.launcher.path.PathManager
-import com.arata.kitsunelabs.launcher.setting.AllSettings
+import com.arata.kitsunelabs.launcher.setting.GameSettings
+import com.arata.kitsunelabs.launcher.setting.RendererSettings
 import com.arata.kitsunelabs.launcher.setting.unit.getOrMin
 import com.arata.kitsunelabs.launcher.utils.device.Architecture
 import com.arata.kitsunelabs.launcher.utils.device.Architecture.ARCH_X86
 import com.arata.kitsunelabs.launcher.utils.device.Architecture.is64BitsDevice
 import com.arata.kitsunelabs.launcher.utils.logging.Logger
 import com.arata.kitsunelabs.launcher.utils.network.getSystemDnsServerAddresses
-import com.arata.kitsunelabs.launcher.utils.string.getMessageOrToString
 import com.arata.kitsunelabs.launcher.utils.string.splitPreservingQuotes
 import com.oracle.dalvik.VMLauncher
 import kotlinx.coroutines.Dispatchers
@@ -74,30 +75,23 @@ abstract class Launcher(
 
     private suspend fun verifyLwjglNatives(context: Context) {
         val versionDir = lwjglVersionDir(lwjglVersion)
-        val coreLib = File(lwjglNativesDir, "liblwjgl.so")
-
-        if (coreLib.isFile) {
-            LoggerBridge.appendInfo("LWJGL: LWJGL $versionDir natives check passed: path=$lwjglNativesDir (liblwjgl.so found)")
-            return
-        }
-
-        LoggerBridge.appendInfo("LWJGL: LWJGL natives check failed: liblwjgl.so not found in $lwjglNativesDir, re-unpacking the LWJGL component now")
+        val component = Components.entries.firstOrNull {
+            it.component == "lwjgl/$versionDir"
+        } ?: error("Unrecognized LWJGL component: lwjgl/$versionDir")
+        val task = UnpackComponentsTask(context, component)
 
         withContext(Dispatchers.IO) {
-            runCatching {
-                val component = Components.entries.firstOrNull {
-                    it.component == "lwjgl/$versionDir"
-                } ?: error("Unrecognized LWJGL component: lwjgl/$versionDir")
-                UnpackComponentsTask(context, component).run()
-            }.onFailure { e ->
-                LoggerBridge.appendInfo("LWJGL: Failed to re-unpack the LWJGL component: ${e.getMessageOrToString()}")
+            if (task.checkState() == InstallableItem.State.FINISHED) {
+                LoggerBridge.appendInfo("LWJGL: LWJGL $versionDir passed SHA-1 verification")
+                return@withContext
             }
-        }
 
-        if (coreLib.isFile) {
-            LoggerBridge.appendInfo("LWJGL: LWJGL $versionDir natives check passed after re-unpack: path=$lwjglNativesDir (liblwjgl.so found)")
-        } else {
-            LoggerBridge.appendInfo("LWJGL: LWJGL natives are still missing after re-unpack: liblwjgl.so not found in $lwjglNativesDir, the game may fail to launch")
+            LoggerBridge.appendInfo("LWJGL: LWJGL $versionDir failed verification, re-unpacking the component now")
+            task.run()
+            check(task.checkState() == InstallableItem.State.FINISHED) {
+                "LWJGL component failed SHA-1 verification after re-unpack: $versionDir"
+            }
+            LoggerBridge.appendInfo("LWJGL: LWJGL $versionDir passed SHA-1 verification after re-unpack")
         }
     }
 
@@ -312,7 +306,7 @@ abstract class Launcher(
      */
     protected open fun progressFinalUserArgs(
         args: MutableList<String>,
-        ramAllocation: Int = AllSettings.ramAllocation.getOrMin()
+        ramAllocation: Int = GameSettings.ramAllocation.getOrMin()
     ) {
         args.purgeArg("-Xms")
         args.purgeArg("-Xmx")
@@ -410,6 +404,7 @@ abstract class Launcher(
         val path = listOfNotNull(
             // per-version LWJGL natives 优先，避免 APK 内旧版 native 抢占
             lwjglNativesDir,
+            FFmpegPluginManager.takeIf { it.isAvailable }?.libraryPath,
             "/system/$libDirName",
             "/vendor/$libDirName",
             "/vendor/$libDirName/hw",
@@ -473,7 +468,11 @@ abstract class Launcher(
         screenSize: IntSize,
         envMap: () -> MutableMap<String, String>
     ) {
-        val path = listOfNotNull("$runtimeHome/bin", Os.getenv("PATH"))
+        val path = listOfNotNull(
+            FFmpegPluginManager.binPath,
+            "$runtimeHome/bin",
+            Os.getenv("PATH")
+        )
 
         envMap().let { map ->
             map["POJAV_NATIVEDIR"] = PathManager.DIR_NATIVE_LIB
@@ -489,9 +488,8 @@ abstract class Launcher(
             map["DALVIK_APPLICATION"] = ZLBridge.jObjectToString(GlobalContext.applicationContext)
             map["ALSOFT_DRIVERS"] = "opensl"
 
-            if (AllSettings.dumpShaders.getValue()) map["LIBGL_VGPU_DUMP"] = "1"
-            if (AllSettings.zinkPreferSystemDriver.getValue()) map["POJAV_ZINK_PREFER_SYSTEM_DRIVER"] = "1"
-            if (AllSettings.vsyncInZink.getValue()) map["POJAV_VSYNC_IN_ZINK"] = "1"
+            if (RendererSettings.dumpShaders.getValue()) map["LIBGL_VGPU_DUMP"] = "1"
+            if (RendererSettings.vsyncInZink.getValue()) map["POJAV_VSYNC_IN_ZINK"] = "1"
 
             if (FFmpegPluginManager.isAvailable) map["POJAV_FFMPEG_PATH"] = FFmpegPluginManager.executablePath!!
         }

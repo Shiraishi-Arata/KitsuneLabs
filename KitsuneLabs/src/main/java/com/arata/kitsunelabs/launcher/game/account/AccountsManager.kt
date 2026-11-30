@@ -7,7 +7,7 @@ import com.arata.kitsunelabs.launcher.coroutine.TaskSystem
 import com.arata.kitsunelabs.launcher.database.AppDatabase
 import com.arata.kitsunelabs.launcher.game.account.auth_server.data.AuthServer
 import com.arata.kitsunelabs.launcher.game.account.auth_server.data.AuthServerDao
-import com.arata.kitsunelabs.launcher.setting.AllSettings
+import com.arata.kitsunelabs.launcher.setting.MiscSettings
 import com.arata.kitsunelabs.launcher.ui.androidText
 import com.arata.kitsunelabs.launcher.utils.logging.Logger
 import com.arata.kitsunelabs.launcher.utils.network.isNetworkAvailable
@@ -86,7 +86,7 @@ object AccountsManager {
         ))
         _accountsFlow.value = _accounts.toList()
 
-        if (_accounts.isNotEmpty() && !isAccountExists(AllSettings.currentAccount.getValue())) {
+        if (_accounts.isNotEmpty() && !isAccountExists(MiscSettings.currentAccount.getValue())) {
             setCurrentAccountInternal(_accounts[0])
         }
 
@@ -193,7 +193,7 @@ object AccountsManager {
      */
     private fun getCurrentAccount(): Account? {
         return _accounts.find {
-            it.uniqueUUID == AllSettings.currentAccount.getValue()
+            it.uniqueUUID == MiscSettings.currentAccount.getValue()
         } ?: _accounts.firstOrNull()
     }
 
@@ -206,7 +206,7 @@ object AccountsManager {
     }
 
     private fun setCurrentAccountInternal(account: Account) {
-        AllSettings.currentAccount.save(account.uniqueUUID)
+        MiscSettings.currentAccount.save(account.uniqueUUID)
     }
 
     /**
@@ -274,11 +274,6 @@ object AccountsManager {
             reloadAuthServers()
         }
     }
-
-    /**
-     * 是否已登录过微软账号
-     */
-    fun hasMicrosoftAccount(): Boolean = _accounts.any { it.isMicrosoftAccount() }
 
     /**
      * 通过账号的profileId读取账号

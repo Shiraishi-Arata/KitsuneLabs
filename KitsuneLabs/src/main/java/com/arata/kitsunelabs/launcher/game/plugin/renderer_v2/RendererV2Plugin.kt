@@ -2,8 +2,7 @@ package com.arata.kitsunelabs.launcher.game.plugin.renderer_v2
 
 import com.arata.kitsunelabs.launcher.game.plugin.Plugin
 import com.arata.kitsunelabs.launcher.game.plugin.renderer_v2.data.RendererConfig
-import com.arata.kitsunelabs.launcher.game.plugin.renderer_v2.data.RendererEnv
-import com.arata.kitsunelabs.launcher.game.renderer.RendererInterface
+import com.arata.kitsunelabs.launcher.game.renderer.ConfigurableRenderer
 
 /**
  * V2 渲染器插件项
@@ -17,12 +16,10 @@ class RendererV2Data(
     val summary: String,
     val renderer: RendererConfig,
     genSummary: (metaString: String) -> String?,
-): RendererInterface, Plugin {
-    val env = RendererEnv(
-        packageName = packageName,
-        envs = renderer.env,
-        genSummary = genSummary,
-    )
+): ConfigurableRenderer, Plugin {
+    override val configSpec = renderer.toConfigSpec(genSummary)
+
+    override val mesaBased: Boolean = true
 
     override fun getIdentifier(): String = packageName
     override fun getNativeLibPath(): String = nativePath
@@ -33,7 +30,6 @@ class RendererV2Data(
     override fun getRendererSummary(): String = summary
     override fun getMinMCVersion(): String? = renderer.minMCVer
     override fun getMaxMCVersion(): String? = renderer.maxMCVer
-    override fun getRendererEnv(): Lazy<Map<String, String>> = lazy { env.getEnv() }
     override fun getDlopenLibrary(): Lazy<List<String>> = lazy { renderer.dlopenLibPaths }
     override fun getRendererLibrary(): String = renderer.rendererGLPath
     override fun getRendererEGL(): String = renderer.rendererEGLPath

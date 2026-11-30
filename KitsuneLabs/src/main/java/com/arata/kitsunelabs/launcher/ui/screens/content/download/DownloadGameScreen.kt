@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -24,8 +23,6 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
 import androidx.navigation3.runtime.entryProvider
-import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
-import androidx.navigation3.ui.NavDisplay
 import com.google.gson.JsonSyntaxException
 import com.arata.kitsunelabs.launcher.R
 import com.arata.kitsunelabs.launcher.game.download.game.GameDownloadInfo
@@ -37,11 +34,13 @@ import com.arata.kitsunelabs.launcher.game.download.jvm_server.isProcessStartRef
 import com.arata.kitsunelabs.launcher.game.version.download.DownloadFailedException
 import com.arata.kitsunelabs.launcher.game.version.installed.VersionsManager
 import com.arata.kitsunelabs.launcher.notification.NotificationManager
+import com.arata.kitsunelabs.launcher.ui.components.AppAlertDialog
 import com.arata.kitsunelabs.launcher.ui.components.MarqueeText
 import com.arata.kitsunelabs.launcher.ui.components.NotificationCheck
 import com.arata.kitsunelabs.launcher.ui.components.SimpleAlertDialog
 import com.arata.kitsunelabs.launcher.ui.components.fadeEdge
 import com.arata.kitsunelabs.launcher.ui.components.verticalScrollWithBar
+import com.arata.kitsunelabs.launcher.ui.screens.NestedNavDisplay
 import com.arata.kitsunelabs.launcher.ui.screens.NestedNavKey
 import com.arata.kitsunelabs.launcher.ui.screens.NormalNavKey
 import com.arata.kitsunelabs.launcher.ui.screens.TitledNavKey
@@ -79,7 +78,7 @@ private sealed interface GameInstallOperation {
     data object Success : GameInstallOperation
 }
 
-private class GameDownloadViewModel(): ViewModel() {
+private class GameDownloadViewModel: ViewModel() {
     /**
      * 用于刷新游戏下载页面版本名称的检查
      */
@@ -197,14 +196,14 @@ fun DownloadGameScreen(
     )
 
     if (backStack.isNotEmpty()) {
-        NavDisplay(
+        NestedNavDisplay(
+            ownerKey = key,
             backStack = backStack,
             modifier = Modifier.fillMaxSize(),
             onBack = {
                 onBack(backStack)
             },
-            entryDecorators = listOf(
-                rememberSaveableStateHolderNavEntryDecorator(),
+            extraDecorators = listOf(
                 rememberViewModelStoreNavEntryDecorator()
             ),
             transitionSpec = rememberTransitionSpec(),
@@ -218,9 +217,12 @@ fun DownloadGameScreen(
                             downloadGameScreenKey = downloadGameScreenKey
                         ),
                         eventViewModel = eventViewModel,
-                    ) { versionString ->
+                    ) { version ->
                         backStack.navigateTo(
-                            NormalNavKey.DownloadGame.Addons(versionString)
+                            NormalNavKey.DownloadGame.Addons(
+                                gameVersion = version.version.id,
+                                type = version.type,
+                            )
                         )
                     }
                 }
@@ -344,7 +346,7 @@ private fun GameInstallOperation(
             val dismiss = {
                 updateOperation(GameInstallOperation.None)
             }
-            AlertDialog(
+            AppAlertDialog(
                 onDismissRequest = dismiss,
                 title = {
                     Text(text = stringResource(R.string.download_install_error_title))

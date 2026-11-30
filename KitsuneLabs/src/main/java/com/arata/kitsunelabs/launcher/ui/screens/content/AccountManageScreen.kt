@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -25,6 +24,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -35,7 +35,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -47,19 +46,23 @@ import com.arata.kitsunelabs.launcher.game.account.auth_server.data.AuthServer
 import com.arata.kitsunelabs.launcher.game.account.isAuthServerAccount
 import com.arata.kitsunelabs.launcher.game.account.isMicrosoftAccount
 import com.arata.kitsunelabs.launcher.game.account.isMicrosoftLogging
+import com.arata.kitsunelabs.launcher.game.account.wardrobe.toArmModel
 import com.arata.kitsunelabs.launcher.game.account.yggdrasil.PlayerProfile
 import com.arata.kitsunelabs.launcher.ui.AndroidStringText
 import com.arata.kitsunelabs.launcher.ui.androidText
 import com.arata.kitsunelabs.launcher.ui.base.BaseScreen
+import com.arata.kitsunelabs.launcher.ui.components.AnimatedDirection
 import com.arata.kitsunelabs.launcher.ui.components.BackgroundCard
 import com.arata.kitsunelabs.launcher.ui.components.MarqueeText
+import com.arata.kitsunelabs.launcher.ui.components.PetModelView
 import com.arata.kitsunelabs.launcher.ui.components.ScalingActionButton
 import com.arata.kitsunelabs.launcher.ui.components.ScalingLabel
 import com.arata.kitsunelabs.launcher.ui.components.SimpleAlertDialog
 import com.arata.kitsunelabs.launcher.ui.components.SimpleEditDialog
 import com.arata.kitsunelabs.launcher.ui.components.SimpleListDialog
 import com.arata.kitsunelabs.launcher.ui.components.SimpleListItem
-import com.arata.kitsunelabs.launcher.ui.components.SkinPreview3D
+import com.arata.kitsunelabs.launcher.ui.components.animated
+import com.arata.kitsunelabs.launcher.ui.components.rememberAnimatedContext
 import com.arata.kitsunelabs.launcher.ui.screens.NormalNavKey
 import com.arata.kitsunelabs.launcher.ui.screens.content.elements.AccountItem
 import com.arata.kitsunelabs.launcher.ui.screens.content.elements.AccountOperation
@@ -69,6 +72,7 @@ import com.arata.kitsunelabs.launcher.ui.screens.content.elements.LocalLoginDial
 import com.arata.kitsunelabs.launcher.ui.screens.content.elements.LocalLoginOperation
 import com.arata.kitsunelabs.launcher.ui.screens.content.elements.LoginMenuDialog
 import com.arata.kitsunelabs.launcher.ui.screens.content.elements.LoginMenuOperation
+import com.arata.kitsunelabs.launcher.ui.screens.content.elements.MicrosoftLoginMethodDialog
 import com.arata.kitsunelabs.launcher.ui.screens.content.elements.MicrosoftLoginOperation
 import com.arata.kitsunelabs.launcher.ui.screens.content.elements.MicrosoftLoginTipDialog
 import com.arata.kitsunelabs.launcher.ui.screens.content.elements.MicrosoftReloginDialog
@@ -76,7 +80,6 @@ import com.arata.kitsunelabs.launcher.ui.screens.content.elements.OtherAccountRe
 import com.arata.kitsunelabs.launcher.ui.screens.content.elements.OtherLoginOperation
 import com.arata.kitsunelabs.launcher.ui.screens.content.elements.OtherServerLoginDialog
 import com.arata.kitsunelabs.launcher.ui.screens.content.elements.ServerOperation
-import com.arata.kitsunelabs.launcher.utils.animation.swapAnimateDpAsState
 import com.arata.kitsunelabs.launcher.utils.copyText
 import com.arata.kitsunelabs.launcher.utils.string.getMessageOrToString
 import com.arata.kitsunelabs.launcher.viewmodel.AccountManageEffect
@@ -86,6 +89,8 @@ import com.arata.kitsunelabs.launcher.viewmodel.ErrorViewModel
 import com.arata.kitsunelabs.launcher.viewmodel.EventViewModel
 import com.arata.kitsunelabs.launcher.viewmodel.LocalBackgroundViewModel
 import com.arata.kitsunelabs.launcher.viewmodel.ScreenBackStackViewModel
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /**
  * 封装账号界面 UI 交互的回调函数
@@ -254,30 +259,40 @@ private fun ActionsLayout(
     currentAccount: Account?,
     actions: AccountActions
 ) {
-    val xOffset by swapAnimateDpAsState(
-        targetValue = (-40).dp,
-        swapIn = isVisible,
-        isHorizontal = true
-    )
+    val ctx = rememberAnimatedContext(isVisible = isVisible)
 
     Column(
         modifier = modifier
-            .offset { IntOffset(x = xOffset.roundToPx(), y = 0) }
+            .animated(ctx, from = AnimatedDirection.Left)
             .fillMaxHeight()
     ) {
         //玩家模型预览
         val refreshWardrobe by AccountsManager.refreshWardrobe.collectAsStateWithLifecycle()
-        SkinPreview3D(
+        val armModel = currentAccount?.skinModelType?.toArmModel()
+        val skinStamp = currentAccount?.getSkinFile()?.lastModified()
+        val capeStamp = currentAccount?.getCapeFile()?.lastModified()
+        val skinBytes by produceState<ByteArray?>(
+            null, currentAccount, refreshWardrobe, skinStamp, armModel
+        ) {
+            value = withContext(Dispatchers.IO) {
+                currentAccount?.getSkinFile()?.takeIf { it.exists() }
+                    ?.inputStream()?.use { it.readBytes() }
+            }
+        }
+        val capeBytes by produceState<ByteArray?>(null, currentAccount, refreshWardrobe, capeStamp) {
+            value = withContext(Dispatchers.IO) {
+                currentAccount?.getCapeFile()?.takeIf { it.exists() }
+                    ?.inputStream()?.use { it.readBytes() }
+            }
+        }
+        PetModelView(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth(),
-            skinFile = remember(currentAccount, refreshWardrobe) {
-                currentAccount?.getSkinFile()?.takeIf { it.exists() }
-            },
-            capeFile = remember(currentAccount, refreshWardrobe) {
-                currentAccount?.getCapeFile()?.takeIf { it.exists() }
-            },
-            modelType = currentAccount?.skinModelType
+            skin = skinBytes,
+            cape = capeBytes,
+            arm = armModel,
+            yaw = Math.toRadians(35.0).toFloat()
         )
 
         //添加账号
@@ -365,18 +380,44 @@ private fun MicrosoftLoginOperation(
                 onConfirm = {
                     actions.onIntent(
                         AccountManageIntent.UpdateMicrosoftLoginOp(
+                            MicrosoftLoginOperation.SelectBrowser
+                        )
+                    )
+                },
+                openLink = actions.openLink
+            )
+        }
+        is MicrosoftLoginOperation.SelectBrowser -> {
+            MicrosoftLoginMethodDialog(
+                onDismissRequest = {
+                    actions.onIntent(
+                        AccountManageIntent.UpdateMicrosoftLoginOp(
                             MicrosoftLoginOperation.None
                         )
                     )
+                },
+                onSystemBrowser = {
                     actions.onIntent(
                         AccountManageIntent.PerformMicrosoftLogin(
+                            useSystemBrowser = true,
                             toWeb = actions.navigateToWeb,
+                            toSystemBrowser = actions.openLink,
                             backToMain = actions.backToMainScreen,
                             checkIfInWebScreen = actions.checkIfInWebScreen
                         )
                     )
                 },
-                openLink = actions.openLink
+                onInternalBrowser = {
+                    actions.onIntent(
+                        AccountManageIntent.PerformMicrosoftLogin(
+                            useSystemBrowser = false,
+                            toWeb = actions.navigateToWeb,
+                            toSystemBrowser = actions.openLink,
+                            backToMain = actions.backToMainScreen,
+                            checkIfInWebScreen = actions.checkIfInWebScreen
+                        )
+                    )
+                }
             )
         }
     }
@@ -611,7 +652,7 @@ private fun AccountsLayout(
     accountCapes: Map<String, List<PlayerProfile.Cape>>,
     actions: AccountActions
 ) {
-    val yOffset by swapAnimateDpAsState(targetValue = (-40).dp, swapIn = isVisible)
+    val ctx = rememberAnimatedContext(isVisible = isVisible)
     val context = LocalContext.current
 
     AccountOperation(accountOperation, actions)
@@ -624,7 +665,7 @@ private fun AccountsLayout(
     )
 
     BackgroundCard(
-        modifier = modifier.offset { IntOffset(x = 0, y = yOffset.roundToPx()) },
+        modifier = modifier.animated(ctx),
         shape = MaterialTheme.shapes.extraLarge
     ) {
         if (accounts.isNotEmpty()) {
@@ -704,7 +745,7 @@ private fun AccountSkinOperation(
             val account = accountSkinOperation.account
             ChangeSkinDialog(
                 account = account,
-                availableCapes = accountCapes[account.uniqueUUID] ?: emptyList(),
+                availableCapes = accountCapes[account.uniqueUUID],
                 skinState = skinDialogState.pendingSkinData,
                 onSkinStateChange = { skinState ->
                     actions.onIntent(
@@ -787,10 +828,8 @@ private fun AccountOperation(
                     onConfirm = {
                         actions.onIntent(AccountManageIntent.UpdateAccountOp(AccountOperation.None))
                         actions.onIntent(
-                            AccountManageIntent.PerformMicrosoftLogin(
-                                toWeb = actions.navigateToWeb,
-                                backToMain = actions.backToMainScreen,
-                                checkIfInWebScreen = actions.checkIfInWebScreen
+                            AccountManageIntent.UpdateMicrosoftLoginOp(
+                                MicrosoftLoginOperation.SelectBrowser
                             )
                         )
                     }

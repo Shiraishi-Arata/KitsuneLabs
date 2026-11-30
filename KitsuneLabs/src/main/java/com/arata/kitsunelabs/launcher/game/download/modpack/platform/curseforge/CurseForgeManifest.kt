@@ -1,6 +1,7 @@
 package com.arata.kitsunelabs.launcher.game.download.modpack.platform.curseforge
 
 import com.google.gson.annotations.SerializedName
+import com.arata.kitsunelabs.launcher.game.download.addon.platform.curseforge.models.curseForgeCDNUrl
 import com.arata.kitsunelabs.launcher.game.download.modpack.platform.PackManifest
 
 class CurseForgeManifest(
@@ -50,9 +51,7 @@ class CurseForgeManifest(
         val required: Boolean
     ) {
         fun getFileUrl(): String? {
-            return url ?: fileName?.let {
-                "https://edge.forgecdn.net/files/${fileID / 1000}/${fileID % 1000}/$it"
-            }
+            return url ?: fileName?.let { curseForgeCDNUrl(fileID, it) }
         }
     }
 }

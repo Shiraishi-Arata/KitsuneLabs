@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -25,16 +24,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.arata.kitsunelabs.launcher.R
-import com.arata.kitsunelabs.launcher.game.download.assets.platform.Platform
+import com.arata.kitsunelabs.launcher.game.download.addon.platform.Platform
 import com.arata.kitsunelabs.launcher.game.version.export.ExportInfo
 import com.arata.kitsunelabs.launcher.game.version.export.PackEditOptions
 import com.arata.kitsunelabs.launcher.game.version.export.PackType
 import com.arata.kitsunelabs.launcher.ui.base.BaseScreen
 import com.arata.kitsunelabs.launcher.ui.components.AnimatedLazyColumn
 import com.arata.kitsunelabs.launcher.ui.components.WarningCard
+import com.arata.kitsunelabs.launcher.ui.components.animated
 import com.arata.kitsunelabs.launcher.ui.screens.NestedNavKey
 import com.arata.kitsunelabs.launcher.ui.screens.NormalNavKey
 import com.arata.kitsunelabs.launcher.ui.screens.TitledNavKey
@@ -53,7 +52,6 @@ private const val OPTIONAL_GAME_ARGS = "requireGameArgs"
 private const val OPTIONAL_JAVA_ARGS = "requireJavaArgs"
 private const val OPTIONAL_WEBSITE_URL = "requireWebsiteUrl"
 private const val OPTIONAL_MIN_MEMORY = "requireMinMemory"
-private const val OPTIONAL_MAX_MEMORY = "requireMaxMemory"
 private const val OPTIONAL_PACK_MODRINTH = "requirePackModrinth"
 private const val OPTIONAL_PACK_CURSEFORGE = "requirePackCurseForge"
 
@@ -69,7 +67,6 @@ private fun rememberOptionalItemIDList(
             if (options.requireJavaArgs) add(OPTIONAL_JAVA_ARGS)
             if (options.requireWebsiteUrl) add(OPTIONAL_WEBSITE_URL)
             if (options.requireMinMemory) add(OPTIONAL_MIN_MEMORY)
-            if (options.requireMaxMemory) add(OPTIONAL_MAX_MEMORY)
             if (options.requirePackModrinth) add(OPTIONAL_PACK_MODRINTH)
             if (options.requirePackCurseForge) add(OPTIONAL_PACK_CURSEFORGE)
         }
@@ -115,14 +112,14 @@ fun ExportInfoScreen(
             isVisible = isVisible,
             contentPadding = PaddingValues(all = 16.dp),
             verticalArrangement = Arrangement.spacedBy(2.dp)
-        ) { scope ->
+        ) {
             //整合包名称/版本编辑
-            animatedItem(scope) { yOffset ->
+            animatedItem { ctx ->
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(IntrinsicSize.Min)
-                        .offset { IntOffset(x = 0, y = yOffset.roundToPx()) },
+                        .animated(ctx),
                     horizontalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
                     TextInputSettingsCard(
@@ -169,11 +166,11 @@ fun ExportInfoScreen(
             }
 
             if (info.packType.options.requireAuthor) {
-                animatedItem(scope) { yOffset ->
+                animatedItem { ctx ->
                     TextInputSettingsCard(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .offset { IntOffset(x = 0, y = yOffset.roundToPx()) },
+                            .animated(ctx),
                         position = CardPosition.Middle,
                         title = stringResource(R.string.versions_export_pack_author),
                         value = info.author,
@@ -192,11 +189,11 @@ fun ExportInfoScreen(
             }
 
             if (info.packType.options.requireSummary) {
-                animatedItem(scope) { yOffset ->
+                animatedItem { ctx ->
                     TextInputSettingsCard(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .offset { IntOffset(x = 0, y = yOffset.roundToPx()) },
+                            .animated(ctx),
                         position = optionalItemIDs.rememberCardPosition(OPTION_DESCRIPTION),
                         title = stringResource(R.string.versions_export_pack_summary),
                         value = info.summary ?: "",
@@ -216,11 +213,11 @@ fun ExportInfoScreen(
 
             if (info.packType.options.requireGameArgs) {
                 //游戏参数
-                animatedItem(scope) { yOffset ->
+                animatedItem { ctx ->
                     TextInputSettingsCard(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .offset { IntOffset(x = 0, y = yOffset.roundToPx()) },
+                            .animated(ctx),
                         position = optionalItemIDs.rememberCardPosition(OPTIONAL_GAME_ARGS),
                         title = stringResource(R.string.versions_export_pack_game_args),
                         value = info.gameArgs,
@@ -236,11 +233,11 @@ fun ExportInfoScreen(
 
             if (info.packType.options.requireJavaArgs) {
                 //Java虚拟机参数
-                animatedItem(scope) { yOffset ->
+                animatedItem { ctx ->
                     TextInputSettingsCard(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .offset { IntOffset(x = 0, y = yOffset.roundToPx()) },
+                            .animated(ctx),
                         position = optionalItemIDs.rememberCardPosition(OPTIONAL_JAVA_ARGS),
                         title = stringResource(R.string.versions_export_pack_java_args),
                         value = info.javaArgs,
@@ -256,11 +253,11 @@ fun ExportInfoScreen(
 
             if (info.packType.options.requireWebsiteUrl) {
                 //整合包官方网站
-                animatedItem(scope) { yOffset ->
+                animatedItem { ctx ->
                     TextInputSettingsCard(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .offset { IntOffset(x = 0, y = yOffset.roundToPx()) },
+                            .animated(ctx),
                         position = optionalItemIDs.rememberCardPosition(OPTIONAL_WEBSITE_URL),
                         title = stringResource(R.string.versions_export_pack_website),
                         value = info.url,
@@ -276,13 +273,13 @@ fun ExportInfoScreen(
 
             if (info.packType.options.requireMinMemory) {
                 //最小内存
-                animatedItem(scope) { yOffset ->
+                animatedItem { ctx ->
                     var memory by remember(info) { mutableIntStateOf(info.minMemory) }
 
                     IntSliderSettingsCard(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .offset { IntOffset(x = 0, y = yOffset.roundToPx()) },
+                            .animated(ctx),
                         position = optionalItemIDs.rememberCardPosition(OPTIONAL_MIN_MEMORY),
                         title = stringResource(R.string.versions_export_pack_min_memory),
                         value = memory,
@@ -298,37 +295,13 @@ fun ExportInfoScreen(
                 }
             }
 
-            if (info.packType.options.requireMaxMemory) {
-                //最大内存
-                animatedItem(scope) { yOffset ->
-                    var memory by remember(info) { mutableIntStateOf(info.maxMemory) }
-
-                    IntSliderSettingsCard(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .offset { IntOffset(x = 0, y = yOffset.roundToPx()) },
-                        position = optionalItemIDs.rememberCardPosition(OPTIONAL_MAX_MEMORY),
-                        title = stringResource(R.string.versions_export_pack_max_memory),
-                        value = memory,
-                        onValueChange = {
-                            memory = it
-                        },
-                        onValueChangeFinished = {
-                            onInfoEdited(info.copy(maxMemory = memory))
-                        },
-                        valueRange = 0f..getMaxMemoryForSettings(LocalContext.current).toFloat(),
-                        suffix = "MB"
-                    )
-                }
-            }
-
             if (info.packType.options.requirePackModrinth) {
                 //是否打包 Modrinth 的远程资源
-                animatedItem(scope) { yOffset ->
+                animatedItem { ctx ->
                     SwitchSettingsCard(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .offset { IntOffset(x = 0, y = yOffset.roundToPx()) },
+                            .animated(ctx),
                         position = CardPosition.Middle,
                         title = stringResource(
                             id = R.string.versions_export_pack_pack_remote,
@@ -344,7 +317,7 @@ fun ExportInfoScreen(
 
             if (info.packType.options.requirePackCurseForge) {
                 //是否打包 CurseForge 的远程资源
-                animatedItem(scope) { yOffset ->
+                animatedItem { ctx ->
                     val enabled = remember(info) {
                         info.packType == PackType.CurseForge ||
                                 (info.packType == PackType.Modrinth && info.packModrinth)
@@ -360,7 +333,7 @@ fun ExportInfoScreen(
                     SwitchSettingsCard(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .offset { IntOffset(x = 0, y = yOffset.roundToPx()) },
+                            .animated(ctx),
                         position = optionalItemIDs.rememberCardPosition(OPTIONAL_PACK_CURSEFORGE),
                         title = finalText,
                         checked = info.packCurseForge,
@@ -373,11 +346,11 @@ fun ExportInfoScreen(
             }
 
             //导出按钮
-            animatedItem(scope) { yOffset ->
+            animatedItem { ctx ->
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .offset { IntOffset(x = 0, y = yOffset.roundToPx()) }
+                        .animated(ctx)
                 ) {
                     Spacer(Modifier.height(8.dp))
 
@@ -398,7 +371,7 @@ fun ExportInfoScreen(
                         ) {
                             WarningCard(
                                 modifier = Modifier
-                                    .offset { IntOffset(x = 0, y = yOffset.roundToPx()) },
+                                    .animated(ctx),
                                 title = stringResource(R.string.generic_tip),
                                 icon = { innerModifier ->
                                     Icon(

@@ -60,6 +60,16 @@ object RuntimesManager {
         return findNearestPositive(majorVersion, getRuntimes()) { it.javaVersion }?.value?.name
     }
 
+    /** 查找指定 Java 大版本中首个架构兼容的运行时名称 */
+    fun getCompatibleJreName(majorVersion: Int): String? {
+        return getRuntimes().firstOrNull { it.javaVersion == majorVersion && it.isCompatible() }?.name
+    }
+
+    /** @return 运行时是否可用 */
+    fun isRuntimeUsable(name: String): Boolean {
+        return name.isNotEmpty() && loadRuntime(name).isCompatible()
+    }
+
     fun forceReload(name: String): Runtime {
         cache.remove(name)
         return loadRuntime(name)
@@ -164,6 +174,14 @@ object RuntimesManager {
         val targetXawtLib = dest.child(libFolder, "libawt_xawt.so")
         if (targetXawtLib.exists()) targetXawtLib.delete()
         FileUtils.copyFile(localXawtLib, targetXawtLib)
+
+        // 补装 libjsound.so
+        val localJsoundLib = File(PathManager.DIR_NATIVE_LIB, "libjsound.so")
+        if (localJsoundLib.exists()) {
+            val targetJsoundLib = dest.child(libFolder, "libjsound.so")
+            if (targetJsoundLib.exists()) targetJsoundLib.delete()
+            FileUtils.copyFile(localJsoundLib, targetJsoundLib)
+        }
     }
 
     @Throws(IOException::class)

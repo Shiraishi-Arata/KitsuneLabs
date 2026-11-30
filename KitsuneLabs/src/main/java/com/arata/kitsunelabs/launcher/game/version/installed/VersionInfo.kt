@@ -3,6 +3,7 @@ package com.arata.kitsunelabs.launcher.game.version.installed
 import android.os.Parcelable
 import androidx.annotation.Keep
 import com.arata.kitsunelabs.launcher.game.addons.modloader.ModLoader
+import com.arata.kitsunelabs.launcher.game.versioninfo.MinecraftVersion
 import kotlinx.parcelize.Parcelize
 
 @Keep
@@ -10,7 +11,8 @@ import kotlinx.parcelize.Parcelize
 class VersionInfo(
     val minecraftVersion: String,
     val quickPlay: QuickPlay,
-    val loaderInfos: List<LoaderInfo>
+    val loaderInfos: List<LoaderInfo>,
+    val type: MinecraftVersion.Type,
 ): Parcelable {
     /**
      * 主加载器
@@ -53,7 +55,7 @@ class VersionInfo(
          * 主加载器的判定优先级
          */
         val PRIMARY_PRIORITY = listOf(
-            ModLoader.FORGE, ModLoader.NEOFORGE, ModLoader.CLEANROOM,
+            ModLoader.FORGE, ModLoader.NEOFORGE,
             ModLoader.FABRIC, ModLoader.QUILT, ModLoader.LEGACY_FABRIC, ModLoader.BABRIC,
             ModLoader.OPTIFINE, ModLoader.LITE_LOADER
         )
@@ -81,7 +83,6 @@ class VersionInfo(
 
                 ModLoader.QUILT -> "INST_QUILT"
                 ModLoader.LITE_LOADER -> "INST_LITELOADER"
-                ModLoader.CLEANROOM -> "INST_CLEANROOM"
                 else -> null
             }
         }

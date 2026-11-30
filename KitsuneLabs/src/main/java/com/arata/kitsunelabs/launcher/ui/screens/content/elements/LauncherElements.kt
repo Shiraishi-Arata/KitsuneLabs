@@ -2,7 +2,6 @@ package com.arata.kitsunelabs.launcher.ui.screens.content.elements
 
 import android.app.Activity
 import android.net.Uri
-import android.os.Build
 import android.os.Parcelable
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
@@ -28,17 +27,16 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.ImageLoader
 import coil3.compose.AsyncImage
@@ -60,13 +58,13 @@ import com.arata.kitsunelabs.launcher.game.plugin.renderer.RendererPluginManager
 import com.arata.kitsunelabs.launcher.game.renderer.RendererInterface
 import com.arata.kitsunelabs.launcher.game.renderer.Renderers
 import com.arata.kitsunelabs.launcher.game.version.installed.Version
-import com.arata.kitsunelabs.launcher.game.version.installed.hasVulkanBackend
 import com.arata.kitsunelabs.launcher.game.version.installed.utils.isBiggerVer
 import com.arata.kitsunelabs.launcher.game.version.installed.utils.isLowerVer
-import com.arata.kitsunelabs.launcher.setting.AllSettings
+import com.arata.kitsunelabs.launcher.setting.LauncherSettings
 import com.arata.kitsunelabs.launcher.setting.enums.BackgroundBlur
 import com.arata.kitsunelabs.launcher.ui.AndroidStringText
 import com.arata.kitsunelabs.launcher.ui.androidText
+import com.arata.kitsunelabs.launcher.ui.components.AppDialog
 import com.arata.kitsunelabs.launcher.ui.components.ButtonPosition
 import com.arata.kitsunelabs.launcher.ui.components.MarqueeText
 import com.arata.kitsunelabs.launcher.ui.components.PositionButton
@@ -82,12 +80,14 @@ import com.arata.kitsunelabs.launcher.utils.checkStoragePermissions
 import com.arata.kitsunelabs.launcher.utils.file.InvalidFilenameException
 import com.arata.kitsunelabs.launcher.utils.file.checkFilenameValidity
 import com.arata.kitsunelabs.launcher.utils.hasStoragePermission
-import com.arata.kitsunelabs.launcher.utils.image.isGifFile
+import com.arata.kitsunelabs.launcher.viewmodel.BackgroundContentKind
 import com.arata.kitsunelabs.launcher.viewmodel.BackgroundViewModel
 import com.arata.kitsunelabs.launcher.viewmodel.ErrorViewModel
 import com.arata.kitsunelabs.launcher.viewmodel.EventViewModel
 import com.arata.kitsunelabs.launcher.viewmodel.LaunchGameViewModel
+import com.arata.kitsunelabs.launcher.viewmodel.resolveBackgroundBlur
 import com.arata.kitsunelabs.launcher.viewmodel.sendToast
+import com.arata.kitsunelabs.launcher.viewmodel.whiteOverlayAlpha
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
@@ -121,12 +121,11 @@ sealed interface LaunchGameOperation {
         val quickPlay: QuickPlay?
     ) : LaunchGameOperation
 
-    /** 当前渲染器不支持选中版本 */
+    /** 当前渲染器不支持选中版本，等待用户选择是否忽略风险继续启动 */
     data class UnsupportedRenderer(
         val renderer: RendererInterface,
-        val version: Version,
-        val quickPlay: QuickPlay?
-    ): LaunchGameOperation
+        val version: Version
+    ) : LaunchGameOperation
 
     /** 当前已加载的插件不支持选中的版本 */
     data class UnsupportedPlugins(
@@ -229,18 +228,18 @@ fun LaunchGameOperation(
             }
         }
         is LaunchGameOperation.UnsupportedRenderer -> {
-            val renderer = operation.renderer
-            val version = operation.version
-            val quickPlay = operation.quickPlay
             SimpleAlertDialog(
                 title = stringResource(R.string.generic_warning),
-                text = stringResource(R.string.renderer_version_unsupported_warning, renderer.getRendererName()),
+                text = stringResource(
+                    R.string.renderer_version_unsupported_warning,
+                    operation.renderer.getRendererName()
+                ),
                 confirmText = stringResource(R.string.generic_anyway),
                 onConfirm = {
-                    launchGameViewModel.updateOperation(LaunchGameOperation.RealLaunch(version, quickPlay))
+                    launchGameViewModel.confirmUnsupportedRenderer()
                 },
                 onDismiss = {
-                    launchGameViewModel.updateOperation(LaunchGameOperation.None)
+                    launchGameViewModel.dismissUnsupportedRenderer()
                 }
             )
         }
@@ -281,22 +280,9 @@ fun LaunchGameOperation(
                     return@LaunchedEffect
                 }
 
-                Renderers.setCurrentRenderer(version.getRenderer())
-                val currentRenderer = Renderers.getCurrentRenderer()
+                val currentRenderer = Renderers.setCurrentRenderer(version.getRenderer())
 
                 val mcVer = version.getVersionInfo()!!.minecraftVersion
-
-                // 设备完全支持 Vulkan 时跳过渲染器的版本支持检查
-                if (!version.hasVulkanBackend() || !ensureVulkanSupported(version)) {
-                    val isRendererUnsupported =
-                        (currentRenderer.getMinMCVersion()?.let { mcVer.isLowerVer(it) } ?: false) ||
-                                (currentRenderer.getMaxMCVersion()?.let { mcVer.isBiggerVer(it) } ?: false)
-
-                    if (isRendererUnsupported) {
-                        launchGameViewModel.updateOperation(LaunchGameOperation.UnsupportedRenderer(currentRenderer, version, quickPlay))
-                        return@LaunchedEffect
-                    }
-                }
 
                 val unsupportedPlugins = NativePluginManager.getCheckedPlugins().filter { plugin ->
                     (plugin.minMCVer?.let { mcVer.isLowerVer(it) } ?: false) ||
@@ -323,32 +309,56 @@ fun LaunchGameOperation(
         }
         is LaunchGameOperation.AccountRelogin -> {
             if (operation.account.isMicrosoftAccount()) {
-                MicrosoftReloginDialog(
-                    onDismissRequest = {
-                        launchGameViewModel.updateOperation(LaunchGameOperation.None)
-                    },
-                    onConfirm = {
-                        launchGameViewModel.updateOperation(LaunchGameOperation.None)
-                        microsoftLogin(
-                            context = activity,
-                            toWeb = navigateToWeb,
-                            backToMain = backToMain,
-                            checkIfInWebScreen = checkIfInWebScreen,
-                            updateOperation = {},
-                            showToast = { text, duration -> eventViewModel.sendToast(text, duration) },
-                            submitError = submitError
-                        ) {
-                            activity.runOnUiThread {
-                                launchGameViewModel.updateOperation(
-                                    LaunchGameOperation.RealLaunch(
-                                        operation.version,
-                                        operation.quickPlay
-                                    )
+                var selectLoginMethod by remember { mutableStateOf(false) }
+
+                val startReloginLogin: (useSystemBrowser: Boolean) -> Unit = { useSystemBrowser ->
+                    launchGameViewModel.updateOperation(LaunchGameOperation.None)
+                    microsoftLogin(
+                        context = activity,
+                        useSystemBrowser = useSystemBrowser,
+                        toWeb = navigateToWeb,
+                        toSystemBrowser = { url ->
+                            eventViewModel.sendEvent(EventViewModel.Event.OpenLink(url))
+                        },
+                        backToMain = backToMain,
+                        checkIfInWebScreen = checkIfInWebScreen,
+                        updateOperation = {},
+                        showToast = { text, duration -> eventViewModel.sendToast(text, duration) },
+                        submitError = submitError
+                    ) {
+                        activity.runOnUiThread {
+                            launchGameViewModel.updateOperation(
+                                LaunchGameOperation.RealLaunch(
+                                    operation.version,
+                                    operation.quickPlay
                                 )
-                            }
+                            )
                         }
                     }
-                )
+                }
+
+                if (selectLoginMethod) {
+                    MicrosoftLoginMethodDialog(
+                        onDismissRequest = {
+                            selectLoginMethod = false
+                        },
+                        onSystemBrowser = {
+                            startReloginLogin(true)
+                        },
+                        onInternalBrowser = {
+                            startReloginLogin(false)
+                        }
+                    )
+                } else {
+                    MicrosoftReloginDialog(
+                        onDismissRequest = {
+                            launchGameViewModel.updateOperation(LaunchGameOperation.None)
+                        },
+                        onConfirm = {
+                            selectLoginMethod = true
+                        }
+                    )
+                }
             } else {
                 OtherAccountReloginDialog(
                     account = operation.account,
@@ -426,7 +436,8 @@ fun LaunchGameOperation(
                     exitActivity = exitActivity,
                     submitError = submitError,
                     quickPlay = quickPlay,
-                    skipAccountRefresh = operation.skipAccountRefresh
+                    skipAccountRefresh = operation.skipAccountRefresh,
+                    ensureVulkanSupported = ensureVulkanSupported
                 )
                 launchGameViewModel.updateOperation(LaunchGameOperation.None)
             }
@@ -441,7 +452,7 @@ private fun AccountRefreshFailedDialog(
     onRetry: () -> Unit,
     onCancel: () -> Unit
 ) {
-    Dialog(
+    AppDialog(
         onDismissRequest = onCancel
     ) {
         BoxWithConstraints(
@@ -528,27 +539,35 @@ fun Background(
     modifier: Modifier = Modifier,
     allowVideo: Boolean = true
 ) {
-    val blur = AllSettings.backgroundBlur.state
-    val opacity = AllSettings.launcherBackgroundOpacity.state
-    val backgroundMode = AllSettings.backgroundBlurType.state == BackgroundBlur.Background
-    val backgroundBlurEnabled = backgroundMode && blur > 0 && opacity < 100
-    val layerCapture = !backgroundMode && blur > 0 && opacity < 100 && viewModel.isValid
+    val blur = LauncherSettings.backgroundBlur.state
+    val opacity = LauncherSettings.launcherBackgroundOpacity.state
+    val backgroundMode = LauncherSettings.backgroundBlurType.state == BackgroundBlur.Background
+    val contentKind = when {
+        !viewModel.isValid -> BackgroundContentKind.NONE
+        viewModel.isVideo && allowVideo -> BackgroundContentKind.VIDEO
+        viewModel.isImage && viewModel.isAnimatedImage -> BackgroundContentKind.ANIMATED_IMAGE
+        viewModel.isImage -> BackgroundContentKind.STATIC_IMAGE
+        else -> BackgroundContentKind.NONE
+    }
+    val blurDecision = resolveBackgroundBlur(contentKind, blur, opacity)
+    val backgroundBlurEnabled = backgroundMode && blurDecision.enabled
+    val backgroundFrame = viewModel.blurredBackgroundFrame
     val density = LocalDensity.current
 
     Box(
         modifier = modifier
-            .then(
-                if (backgroundBlurEnabled && Build.VERSION.SDK_INT >= 31) {
-                    Modifier.blur(blur.dp)
-                } else {
-                    Modifier
-                }
-            )
             .backgroundCapture(
                 store = viewModel,
-                recordContent = layerCapture,
+                recordContent = blurDecision.captureFrames,
+                displayBlurred = backgroundBlurEnabled && blurDecision.captureFrames,
                 blurRadiusPx = blur * density.density,
-                whiteOverlayAlpha = if (backgroundBlurEnabled) whiteOverlayAlpha(blur) else 0f
+                whiteOverlayAlpha = if (
+                    backgroundBlurEnabled && backgroundFrame?.whiteOverlayApplied != true
+                ) {
+                    whiteOverlayAlpha(blur)
+                } else {
+                    0f
+                }
             )
     ) {
         if (viewModel.isValid) {
@@ -558,12 +577,12 @@ fun Background(
                         videoUri = Uri.fromFile(viewModel.backgroundFile),
                         modifier = Modifier.fillMaxSize(),
                         refreshTrigger = viewModel.refreshTrigger,
-                        volume = AllSettings.videoBackgroundVolume.state / 100f
+                        volume = LauncherSettings.videoBackgroundVolume.state / 100f
                     )
                 }
                 viewModel.isImage -> {
-                    val blurred = viewModel.blurredBackground
-                    if (backgroundBlurEnabled && Build.VERSION.SDK_INT < 31 && blurred != null) {
+                    val blurred = backgroundFrame?.image
+                    if (backgroundBlurEnabled && blurDecision.cacheStaticImage && blurred != null) {
                         Image(
                             bitmap = blurred,
                             contentDescription = null,
@@ -574,7 +593,8 @@ fun Background(
                         BackgroundImage(
                             modifier = Modifier.fillMaxSize(),
                             imageFile = viewModel.backgroundFile,
-                            refreshTrigger = viewModel.refreshTrigger
+                            refreshTrigger = viewModel.refreshTrigger,
+                            isAnimated = viewModel.isAnimatedImage
                         )
                     }
                 }
@@ -587,6 +607,7 @@ fun Background(
 private fun BackgroundImage(
     refreshTrigger: Any,
     imageFile: File,
+    isAnimated: Boolean,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -606,14 +627,6 @@ private fun BackgroundImage(
 
     //GIF 的动画帧由绘制 → invalidateSelf → 再绘制的自续循环推进，
     //任何一帧失效丢失都会让动画永久冻结，由帧时钟显式逐帧驱动重绘，保证循环自愈
-    val isAnimatedState = remember(refreshTrigger) { mutableStateOf(false) }
-    LaunchedEffect(refreshTrigger) {
-        isAnimatedState.value = withContext(Dispatchers.IO) {
-            imageFile.isGifFile()
-        }
-    }
-    val isAnimated = isAnimatedState.value
-
     val frameTick = remember { mutableIntStateOf(0) }
     if (isAnimated) {
         LaunchedEffect(Unit) {

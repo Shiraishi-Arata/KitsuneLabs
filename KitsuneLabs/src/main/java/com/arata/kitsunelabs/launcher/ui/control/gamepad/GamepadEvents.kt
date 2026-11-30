@@ -20,7 +20,7 @@ import com.arata.kitsunelabs.ui.layercontroller.event.ClickEvent
 import com.arata.kitsunelabs.launcher.game.keycodes.mapToControlEvent
 import com.arata.kitsunelabs.launcher.game.sdl.SdlBridge
 import com.arata.kitsunelabs.launcher.game.sdl.handleGamepadMotionEvent
-import com.arata.kitsunelabs.launcher.setting.AllSettings
+import com.arata.kitsunelabs.launcher.setting.ControlSettings
 import com.arata.kitsunelabs.launcher.setting.enums.GamepadInputMode
 import com.arata.kitsunelabs.launcher.ui.control.event.LAUNCHER_EVENT_SCROLL_DOWN_SINGLE
 import com.arata.kitsunelabs.launcher.ui.control.event.LAUNCHER_EVENT_SCROLL_UP_SINGLE
@@ -91,7 +91,7 @@ fun SimpleGamepadCapture(
 
     DisposableEffect(view, gamepadViewModel) {
         val motionListener = View.OnGenericMotionListener { motionView, event ->
-            if (event.isGamepadEvent() && AllSettings.gamepadControl.state && gamepadViewModel.checkModePrompt()) {
+            if (event.isGamepadEvent() && ControlSettings.gamepadControl.flow.value && gamepadViewModel.checkModePrompt()) {
                 //模式选择询问优先级最高
                 true
             } else if (isBinding()) {
@@ -100,7 +100,7 @@ fun SimpleGamepadCapture(
                 )
                 true
             } else if (event.isGamepadEvent() && event.action == MotionEvent.ACTION_MOVE) {
-                if (AllSettings.gamepadControl.state && AllSettings.gamepadInputMode.state == GamepadInputMode.SdlDirect) {
+                if (ControlSettings.gamepadControl.flow.value && ControlSettings.gamepadInputMode.flow.value == GamepadInputMode.SdlDirect) {
                     if (SdlBridge.sdlEnabled) {
                         gamepadViewModel.notifyActivity()
                         handleGamepadMotionEvent(event)
@@ -294,7 +294,7 @@ fun GamepadStickCameraListener(
     onOffsetEvent: (Offset) -> Unit
 ) {
     val currentIsGrabbing by rememberUpdatedState(isGrabbing)
-    val joystickControlMode by rememberUpdatedState(AllSettings.joystickControlMode.state)
+    val joystickControlMode by rememberUpdatedState(ControlSettings.joystickControlMode.state)
     val onOffsetEvent1 by rememberUpdatedState(onOffsetEvent)
 
     GamepadEventListener(
@@ -329,7 +329,7 @@ fun GamepadStickMovementListener(
     onKeyEvent: (event: ClickEvent, pressed: Boolean) -> Unit
 ) {
     val currentIsGrabbing by rememberUpdatedState(isGrabbing)
-    val joystickControlMode by rememberUpdatedState(AllSettings.joystickControlMode.state)
+    val joystickControlMode by rememberUpdatedState(ControlSettings.joystickControlMode.state)
     val currentOnKeyEvent by rememberUpdatedState(onKeyEvent)
 
     //缓存已按下的事件，目的是当游戏进入菜单后，能够清除状态

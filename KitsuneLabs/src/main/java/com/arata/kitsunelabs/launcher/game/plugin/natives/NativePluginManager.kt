@@ -5,7 +5,7 @@ import android.content.pm.ApplicationInfo
 import com.arata.kitsunelabs.launcher.game.plugin.ApkPlugin
 import com.arata.kitsunelabs.launcher.game.plugin.ApkPluginManager
 import com.arata.kitsunelabs.launcher.game.plugin.cacheAppIcon
-import com.arata.kitsunelabs.launcher.setting.AllSettings
+import com.arata.kitsunelabs.launcher.setting.GameSettings
 import java.nio.file.Path
 import java.nio.file.Paths
 
@@ -13,7 +13,7 @@ object NativePluginManager: ApkPluginManager() {
     private val nativePlugins = mutableListOf<NativePlugin>()
 
     private val disabledPlugins: List<String>
-        get() = AllSettings.disableNativeLibPlugins.getValue()
+        get() = GameSettings.disableNativeLibPlugins.getValue()
 
     /**
      * 获取全部已加载的原生库插件
@@ -23,16 +23,21 @@ object NativePluginManager: ApkPluginManager() {
     /**
      * 获取所有未禁用的原生库插件
      */
-    fun getCheckedPlugins(): List<NativePlugin> =
-        nativePlugins.filter { it.packageName !in disabledPlugins }
+    fun getCheckedPlugins(): List<NativePlugin> {
+        if (nativePlugins.isEmpty()) return emptyList()
+        val disabled = disabledPlugins.toSet()
+        return nativePlugins.filter { it.packageName !in disabled }
+    }
 
     /**
      * 获取所有未禁用的原生库插件的 native lib dir
      */
     fun getPaths(): List<String> {
+        if (nativePlugins.isEmpty()) return emptyList()
+        val disabled = disabledPlugins.toSet()
         return buildList {
             nativePlugins.forEach { plugin ->
-                if (plugin.packageName in disabledPlugins) return@forEach
+                if (plugin.packageName in disabled) return@forEach
                 add(plugin.path)
             }
         }
@@ -42,9 +47,11 @@ object NativePluginManager: ApkPluginManager() {
      * 获取所有未禁用的原生库插件的 JVM 环境参数
      */
     fun getJVMEnv(): List<String> {
+        if (nativePlugins.isEmpty()) return emptyList()
+        val disabled = disabledPlugins.toSet()
         return buildList {
             nativePlugins.forEach { plugin ->
-                if (plugin.packageName in disabledPlugins) return@forEach
+                if (plugin.packageName in disabled) return@forEach
                 addAll(plugin.envList)
             }
         }

@@ -5,7 +5,6 @@ import com.arata.kitsunelabs.launcher.filemanager.logic.entry.FmListResult
 import com.arata.kitsunelabs.launcher.filemanager.logic.ops.ConflictResolution
 import com.arata.kitsunelabs.launcher.filemanager.logic.ops.DirStats
 import com.arata.kitsunelabs.launcher.filemanager.logic.ops.PasteRequest
-import com.arata.kitsunelabs.launcher.filemanager.logic.task.TaskProgress
 import com.arata.kitsunelabs.launcher.filemanager.logic.task.TaskState
 import com.arata.kitsunelabs.launcher.filemanager.logic.trash.TrashItem
 import com.arata.kitsunelabs.launcher.ui.code_editor.EditorState
@@ -71,7 +70,6 @@ data class FileManagerUiState(
     val showHidden: Boolean = false,
     val trashSortConfig: TrashSortConfig = TrashSortConfig(),
     val taskState: TaskState = TaskState.Idle,
-    val taskProgress: TaskProgress? = null,
     val trashView: TrashViewState = TrashViewState.Idle,
     val snackbar: FmSnackbar? = null,
     val locateHighlightPath: Path? = null,

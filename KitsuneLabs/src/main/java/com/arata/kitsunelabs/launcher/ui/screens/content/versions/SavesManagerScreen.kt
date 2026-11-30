@@ -1,21 +1,19 @@
 package com.arata.kitsunelabs.launcher.ui.screens.content.versions
 
+import android.content.Context
 import androidx.compose.animation.core.Animatable
-import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -27,7 +25,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -58,7 +55,6 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.ViewModel
@@ -75,6 +71,8 @@ import com.arata.kitsunelabs.launcher.game.version.saves.SaveData
 import com.arata.kitsunelabs.launcher.game.version.saves.isCompatible
 import com.arata.kitsunelabs.launcher.game.version.saves.parseLevelDatFile
 import com.arata.kitsunelabs.launcher.game.version.saves.unpackSaveZip
+import com.arata.kitsunelabs.launcher.path.PathManager
+import com.arata.kitsunelabs.launcher.setting.MiscSettings
 import com.arata.kitsunelabs.launcher.ui.androidText
 import com.arata.kitsunelabs.launcher.ui.base.BaseScreen
 import com.arata.kitsunelabs.launcher.ui.components.CardTitleLayout
@@ -83,11 +81,15 @@ import com.arata.kitsunelabs.launcher.ui.components.EdgeDirection
 import com.arata.kitsunelabs.launcher.ui.components.IconTextButton
 import com.arata.kitsunelabs.launcher.ui.components.LittleTextLabel
 import com.arata.kitsunelabs.launcher.ui.components.ProgressDialog
+import com.arata.kitsunelabs.launcher.ui.components.PullToRefreshLayout
 import com.arata.kitsunelabs.launcher.ui.components.ScalingLabel
 import com.arata.kitsunelabs.launcher.ui.components.SimpleAlertDialog
 import com.arata.kitsunelabs.launcher.ui.components.SimpleTextInputField
 import com.arata.kitsunelabs.launcher.ui.components.TooltipIconButton
+import com.arata.kitsunelabs.launcher.ui.components.animated
 import com.arata.kitsunelabs.launcher.ui.components.fadeEdge
+import com.arata.kitsunelabs.launcher.ui.components.marquee
+import com.arata.kitsunelabs.launcher.ui.components.rememberAnimatedContext
 import com.arata.kitsunelabs.launcher.ui.screens.NestedNavKey
 import com.arata.kitsunelabs.launcher.ui.screens.NormalNavKey
 import com.arata.kitsunelabs.launcher.ui.screens.TitledNavKey
@@ -98,6 +100,7 @@ import com.arata.kitsunelabs.launcher.ui.screens.content.elements.rememberMultip
 import com.arata.kitsunelabs.launcher.ui.screens.content.versions.elements.FileNameInputDialog
 import com.arata.kitsunelabs.launcher.ui.screens.content.versions.elements.LoadingState
 import com.arata.kitsunelabs.launcher.ui.screens.content.versions.elements.MinecraftColorTextNormal
+import com.arata.kitsunelabs.launcher.ui.screens.content.versions.elements.SavesCompressOperation
 import com.arata.kitsunelabs.launcher.ui.screens.content.versions.elements.SavesFilter
 import com.arata.kitsunelabs.launcher.ui.screens.content.versions.elements.SavesOperation
 import com.arata.kitsunelabs.launcher.ui.screens.content.versions.elements.filterSaves
@@ -105,9 +108,11 @@ import com.arata.kitsunelabs.launcher.ui.screens.content.versions.layouts.Versio
 import com.arata.kitsunelabs.launcher.ui.theme.itemColor
 import com.arata.kitsunelabs.launcher.ui.theme.onItemColor
 import com.arata.kitsunelabs.launcher.utils.animation.getAnimateTween
-import com.arata.kitsunelabs.launcher.utils.animation.swapAnimateDpAsState
 import com.arata.kitsunelabs.launcher.utils.copyText
+import com.arata.kitsunelabs.launcher.utils.file.shareFile
+import com.arata.kitsunelabs.launcher.utils.file.zipDirectory
 import com.arata.kitsunelabs.launcher.utils.formatDate
+import com.arata.kitsunelabs.launcher.utils.logging.Logger
 import com.arata.kitsunelabs.launcher.viewmodel.ErrorViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -117,9 +122,11 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.apache.commons.io.FileUtils
 import java.io.File
-import java.util.Date
+import java.util.*
 import kotlin.time.DurationUnit
 import kotlin.time.toDuration
+
+private const val TAG = "SavesManagerScreen"
 
 private class SavesManageViewModel(
     val minecraftVersion: String,
@@ -132,13 +139,49 @@ private class SavesManageViewModel(
         private set
     var filteredSaves by mutableStateOf<List<SaveData>?>(null)
         private set
-    var sortByEnum by mutableStateOf(SortByEnum.Name)
-        private set
-    var isAscending by mutableStateOf(true)
-        private set
 
     var savesState by mutableStateOf<LoadingState>(LoadingState.Loading)
         private set
+
+    var compressOperation by mutableStateOf<SavesCompressOperation>(SavesCompressOperation.None)
+        private set
+
+    private var compressJob: Job? = null
+
+    fun updateCompressOperation(operation: SavesCompressOperation) {
+        compressOperation = operation
+    }
+
+    /**
+     * 将指定的存档压缩为 zip 压缩包并存放到缓存目录中，压缩完成后分享压缩包文件
+     */
+    fun compressAndShare(saveData: SaveData, context: Context) {
+        compressJob?.cancel()
+        compressJob = viewModelScope.launch {
+            try {
+                compressOperation = SavesCompressOperation.Compressing(saveData)
+                runCatching {
+                    val outputFile = withContext(Dispatchers.IO) {
+                        File(PathManager.DIR_CACHE_SAVE_EXPORTER, "${saveData.saveFile.name}.zip").also {
+                            FileUtils.deleteQuietly(it)
+                            zipDirectory(saveData.saveFile, it)
+                        }
+                    }
+                    compressOperation = SavesCompressOperation.None
+                    withContext(Dispatchers.Main) {
+                        shareFile(context, outputFile)
+                    }
+                }.onFailure { th ->
+                    if (th is CancellationException) throw th
+                    compressOperation = SavesCompressOperation.Error(th)
+                }
+            } finally {
+                if (compressJob === coroutineContext[Job]) {
+                    compressJob = null
+                }
+            }
+        }
+    }
 
     private var job: Job? = null
 
@@ -184,12 +227,13 @@ private class SavesManageViewModel(
     }
 
     fun updateSortBy(sortByEnum: SortByEnum) {
-        this.sortByEnum = sortByEnum
+        MiscSettings.savesSortBy.save(sortByEnum)
         filterSaves()
     }
 
     fun updateSortOrder() {
-        this.isAscending = !this.isAscending
+        val ascending = MiscSettings.savesSortAscending
+        ascending.save(!ascending.flow.value)
         filterSaves()
     }
 
@@ -198,6 +242,8 @@ private class SavesManageViewModel(
     )
 
     private fun filterSaves() {
+        val sortByEnum = MiscSettings.savesSortBy.flow.value
+        val isAscending = MiscSettings.savesSortAscending.flow.value
         filteredSaves = allSaves
             .takeIf { it.isNotEmpty() }
             ?.filterSaves(minecraftVersion, savesFilter)
@@ -272,88 +318,101 @@ fun SavesManagerScreen(
     ) { isVisible ->
         val viewModel = rememberSavesManageViewModel(minecraftVersion, savesDir, version)
 
-        val yOffset by swapAnimateDpAsState(
-            targetValue = (-40).dp,
-            swapIn = isVisible
+        val context = LocalContext.current
+        val ctx = rememberAnimatedContext(isVisible = isVisible)
+        val operationScope = rememberCoroutineScope()
+
+        var savesOperation by remember { mutableStateOf<SavesOperation>(SavesOperation.None) }
+        fun runProgress(task: () -> Unit) {
+            operationScope.launch(Dispatchers.IO) {
+                savesOperation = SavesOperation.Progress
+                task()
+                savesOperation = SavesOperation.None
+                viewModel.refresh()
+            }
+        }
+        SaveOperation(
+            savesOperation = savesOperation,
+            savesDir = savesDir,
+            updateOperation = { savesOperation = it },
+            quickPlay = { saveName ->
+                onQuickPlay(version, saveName)
+            },
+            renameSave = { saveData, newName ->
+                runProgress {
+                    saveData.saveFile.renameTo(File(savesDir, newName))
+                }
+            },
+            backupSave = { saveData, name ->
+                runProgress {
+                    FileUtils.copyDirectory(saveData.saveFile, File(savesDir, name))
+                }
+            },
+            deleteSave = { saveData ->
+                runProgress {
+                    FileUtils.deleteQuietly(saveData.saveFile)
+                }
+            }
+        )
+
+        SaveCompressOperation(
+            operation = viewModel.compressOperation,
+            updateOperation = viewModel::updateCompressOperation
         )
 
         VersionChunkBackground(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(all = 12.dp)
-                .offset { IntOffset(x = 0, y = yOffset.roundToPx()) },
+                .animated(ctx),
             paddingValues = PaddingValues()
         ) {
-            val operationScope = rememberCoroutineScope()
+            Column(modifier = Modifier.fillMaxSize()) {
+                SavesActionsHeader(
+                    modifier = Modifier.fillMaxWidth(),
+                    savesFilter = viewModel.savesFilter,
+                    onSavesFilterChange = { viewModel.updateFilter(it) },
+                    supportedSortByEnums = viewModel.supportedSortByEnums,
+                    sortByEnum = MiscSettings.savesSortBy.state,
+                    onSortByChanged = { viewModel.updateSortBy(it) },
+                    isAscending = MiscSettings.savesSortAscending.state,
+                    onToggleSortOrder = { viewModel.updateSortOrder() },
+                    savesDir = savesDir,
+                    swapToDownload = swapToDownload,
+                    refreshSaves = { viewModel.refresh() },
+                    submitError = submitError,
+                    enabled = viewModel.savesState is LoadingState.None,
+                )
 
-            when (viewModel.savesState) {
-                is LoadingState.None -> {
-                    var savesOperation by remember { mutableStateOf<SavesOperation>(SavesOperation.None) }
-                    fun runProgress(task: () -> Unit) {
-                        operationScope.launch(Dispatchers.IO) {
-                            savesOperation = SavesOperation.Progress
-                            task()
-                            savesOperation = SavesOperation.None
-                            viewModel.refresh()
+                PullToRefreshLayout(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f),
+                    isRefreshing = false,
+                    enabled = viewModel.savesState !is LoadingState.Loading,
+                    onRefresh = viewModel::refresh,
+                ) {
+                    when (viewModel.savesState) {
+                        is LoadingState.None -> {
+                            SavesList(
+                                modifier = Modifier.fillMaxSize(),
+                                savesList = viewModel.filteredSaves,
+                                quickPlay = quickPlay,
+                                minecraftVersion = minecraftVersion,
+                                updateOperation = { savesOperation = it },
+                                onCompressShare = { saveData ->
+                                    viewModel.compressAndShare(saveData, context)
+                                }
+                            )
                         }
-                    }
-                    SaveOperation(
-                        savesOperation = savesOperation,
-                        savesDir = savesDir,
-                        updateOperation = { savesOperation = it },
-                        quickPlay = { saveName ->
-                            onQuickPlay(version, saveName)
-                        },
-                        renameSave = { saveData, newName ->
-                            runProgress {
-                                saveData.saveFile.renameTo(File(savesDir, newName))
-                            }
-                        },
-                        backupSave = { saveData, name ->
-                            runProgress {
-                                FileUtils.copyDirectory(saveData.saveFile, File(savesDir, name))
-                            }
-                        },
-                        deleteSave = { saveData ->
-                            runProgress {
-                                FileUtils.deleteQuietly(saveData.saveFile)
+                        is LoadingState.Loading -> {
+                            Box(
+                                Modifier.fillMaxSize(),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                LoadingIndicator()
                             }
                         }
-                    )
-
-                    Column {
-                        SavesActionsHeader(
-                            modifier = Modifier.fillMaxWidth(),
-                            savesFilter = viewModel.savesFilter,
-                            onSavesFilterChange = { viewModel.updateFilter(it) },
-                            supportedSortByEnums = viewModel.supportedSortByEnums,
-                            sortByEnum = viewModel.sortByEnum,
-                            onSortByChanged = { viewModel.updateSortBy(it) },
-                            isAscending = viewModel.isAscending,
-                            onToggleSortOrder = { viewModel.updateSortOrder() },
-                            savesDir = savesDir,
-                            swapToDownload = swapToDownload,
-                            refreshSaves = { viewModel.refresh() },
-                            submitError = submitError
-                        )
-
-                        SavesList(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .weight(1f),
-                            savesList = viewModel.filteredSaves,
-                            quickPlay = quickPlay,
-                            minecraftVersion = minecraftVersion,
-                            updateOperation = { savesOperation = it }
-                        )
-                    }
-                }
-                is LoadingState.Loading -> {
-                    Box(
-                        Modifier.fillMaxSize(),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        LoadingIndicator()
                     }
                 }
             }
@@ -376,7 +435,8 @@ private fun SavesActionsHeader(
     refreshSaves: () -> Unit,
     submitError: (ErrorViewModel.ThrowableMessage) -> Unit,
     inputFieldColor: Color = itemColor(),
-    inputFieldContentColor: Color = onItemColor()
+    inputFieldContentColor: Color = onItemColor(),
+    enabled: Boolean = true,
 ) {
     CardTitleLayout(modifier = modifier) {
         BoxWithConstraints(
@@ -389,7 +449,8 @@ private fun SavesActionsHeader(
                 Box {
                     var expanded by remember { mutableStateOf(false) }
                     IconButton(
-                        onClick = { expanded = !expanded }
+                        onClick = { expanded = !expanded },
+                        enabled = enabled,
                     ) {
                         Icon(
                             painter = painterResource(R.drawable.ic_sort),
@@ -403,7 +464,8 @@ private fun SavesActionsHeader(
                         currentEnum = sortByEnum,
                         onEnumChanged = onSortByChanged,
                         isAscending = isAscending,
-                        onToggleSortOrder = onToggleSortOrder
+                        onToggleSortOrder = onToggleSortOrder,
+                        enabled = enabled,
                     )
                 }
 
@@ -421,7 +483,8 @@ private fun SavesActionsHeader(
                     },
                     color = inputFieldColor,
                     contentColor = inputFieldContentColor,
-                    singleLine = true
+                    singleLine = true,
+                    enabled = enabled,
                 )
 
                 val scrollState = rememberScrollState()
@@ -441,7 +504,8 @@ private fun SavesActionsHeader(
                 ) {
                     ContentCheckBox(
                         checked = savesFilter.onlyShowCompatible,
-                        onCheckedChange = { onSavesFilterChange(savesFilter.copy(onlyShowCompatible = it)) }
+                        onCheckedChange = { onSavesFilterChange(savesFilter.copy(onlyShowCompatible = it)) },
+                        enabled = enabled,
                     ) {
                         Text(
                             text = stringResource(R.string.manage_only_show_valid),
@@ -472,17 +536,20 @@ private fun SavesActionsHeader(
                             TaskSystem.submitTask(
                                 taskBuilder(uris)
                             )
-                        }
+                        },
+                        enabled = enabled,
                     )
 
                     IconTextButton(
                         onClick = swapToDownload,
                         painter = painterResource(R.drawable.ic_download_2_filled),
-                        text = stringResource(R.string.generic_download)
+                        text = stringResource(R.string.generic_download),
+                        enabled = enabled,
                     )
 
                     IconButton(
-                        onClick = refreshSaves
+                        onClick = refreshSaves,
+                        enabled = enabled,
                     ) {
                         Icon(
                             painter = painterResource(R.drawable.ic_refresh),
@@ -504,7 +571,8 @@ private fun SavesList(
     savesList: List<SaveData>?,
     quickPlay: VersionInfo.QuickPlay,
     minecraftVersion: String,
-    updateOperation: (SavesOperation) -> Unit
+    updateOperation: (SavesOperation) -> Unit,
+    onCompressShare: (SaveData) -> Unit = {}
 ) {
     savesList?.let { list ->
         if (list.isNotEmpty()) {
@@ -524,7 +592,8 @@ private fun SavesList(
                         saveData = saveData,
                         quickPlay = quickPlay,
                         minecraftVersion = minecraftVersion,
-                        updateOperation = updateOperation
+                        updateOperation = updateOperation,
+                        onCompressShare = onCompressShare
                     )
                 }
             }
@@ -553,7 +622,6 @@ private fun SavesList(
  * @param saveData 存档信息
  * @param minecraftVersion 当前版本的 Minecraft 版本
  */
-@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
 private fun SaveItemLayout(
     modifier: Modifier = Modifier,
@@ -562,6 +630,7 @@ private fun SaveItemLayout(
     minecraftVersion: String,
     onClick: () -> Unit = {},
     updateOperation: (SavesOperation) -> Unit = {},
+    onCompressShare: (SaveData) -> Unit = {},
     shape: Shape = MaterialTheme.shapes.large,
     itemColor: Color = itemColor(),
     itemContentColor: Color = onItemColor(),
@@ -606,7 +675,7 @@ private fun SaveItemLayout(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     MinecraftColorTextNormal(
-                        modifier = Modifier.basicMarquee(iterations = Int.MAX_VALUE),
+                        modifier = Modifier.marquee(),
                         inputText = (levelName ?: saveData.saveFile.name),
                         style = MaterialTheme.typography.titleSmall,
                         maxLines = 1
@@ -704,6 +773,9 @@ private fun SaveItemLayout(
                     },
                     onBackupClick = {
                         updateOperation(SavesOperation.BackupSave(saveData))
+                    },
+                    onCompressShareClick = {
+                        onCompressShare(saveData)
                     },
                     onDeleteClick = {
                         updateOperation(SavesOperation.DeleteSave(saveData))
@@ -830,6 +902,7 @@ private fun SaveOperationMenu(
     onQuickPlayClick: () -> Unit = {},
     onRenameClick: () -> Unit = {},
     onBackupClick: () -> Unit = {},
+    onCompressShareClick: () -> Unit = {},
     onDeleteClick: () -> Unit = {}
 ) {
     Row {
@@ -902,6 +975,21 @@ private fun SaveOperationMenu(
                 },
                 onClick = {
                     onBackupClick()
+                    menuExpanded = false
+                }
+            )
+            DropdownMenuItem(
+                enabled = saveValid,
+                text = { Text(text = stringResource(R.string.saves_manage_compress_share)) },
+                leadingIcon = {
+                    Icon(
+                        modifier = Modifier.size(20.dp),
+                        painter = painterResource(R.drawable.ic_folder_zip_filled),
+                        contentDescription = stringResource(R.string.saves_manage_compress_share)
+                    )
+                },
+                onClick = {
+                    onCompressShareClick()
                     menuExpanded = false
                 }
             )
@@ -984,6 +1072,34 @@ private fun SaveOperation(
                 onConfirm = {
                     deleteSave(saveData)
                     updateOperation(SavesOperation.None)
+                }
+            )
+        }
+    }
+}
+
+@Composable
+private fun SaveCompressOperation(
+    operation: SavesCompressOperation,
+    updateOperation: (SavesCompressOperation) -> Unit
+) {
+    when (operation) {
+        is SavesCompressOperation.None -> {}
+        is SavesCompressOperation.Compressing -> {
+            ProgressDialog(
+                text = stringResource(
+                    R.string.saves_manage_compressing, operation.saveData.saveFile.name
+                )
+            )
+        }
+        is SavesCompressOperation.Error -> {
+            val th = operation.throwable
+            Logger.error(TAG, "An exception occurred while compressing the save.", th)
+            SimpleAlertDialog(
+                title = stringResource(R.string.saves_manage_export_failed),
+                text = th.localizedMessage ?: th.message ?: th::class.qualifiedName ?: "Unknown error",
+                onDismiss = {
+                    updateOperation(SavesCompressOperation.None)
                 }
             )
         }

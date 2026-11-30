@@ -3,18 +3,17 @@ package com.arata.kitsunelabs.launcher.game.version.mod
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import com.arata.kitsunelabs.launcher.game.download.assets.platform.Platform
-import com.arata.kitsunelabs.launcher.game.download.assets.platform.PlatformClasses
-import com.arata.kitsunelabs.launcher.game.download.assets.platform.PlatformVersion
-import com.arata.kitsunelabs.launcher.game.download.assets.platform.curseforge.models.CurseForgeFile
-import com.arata.kitsunelabs.launcher.game.download.assets.platform.curseforge.models.CurseForgeModLoader
-import com.arata.kitsunelabs.launcher.game.download.assets.platform.getProjectByVersion
-import com.arata.kitsunelabs.launcher.game.download.assets.platform.getVersionByLocalFile
-import com.arata.kitsunelabs.launcher.game.download.assets.platform.modrinth.models.ModrinthModLoaderCategory
-import com.arata.kitsunelabs.launcher.game.download.assets.platform.modrinth.models.ModrinthVersion
-import com.arata.kitsunelabs.launcher.game.download.assets.utils.ModTranslations
-import com.arata.kitsunelabs.launcher.game.download.assets.utils.getMcMod
-import com.arata.kitsunelabs.launcher.game.download.assets.utils.getTranslations
+import com.arata.kitsunelabs.launcher.game.download.addon.platform.Platform
+import com.arata.kitsunelabs.launcher.game.download.addon.platform.PlatformClasses
+import com.arata.kitsunelabs.launcher.game.download.addon.platform.PlatformVersion
+import com.arata.kitsunelabs.launcher.game.download.addon.platform.curseforge.models.CurseForgeFile
+import com.arata.kitsunelabs.launcher.game.download.addon.platform.curseforge.models.CurseForgeModLoader
+import com.arata.kitsunelabs.launcher.game.download.addon.platform.getProjectByVersion
+import com.arata.kitsunelabs.launcher.game.download.addon.platform.getVersionByLocalFile
+import com.arata.kitsunelabs.launcher.game.download.addon.platform.modrinth.models.ModrinthModLoaderCategory
+import com.arata.kitsunelabs.launcher.game.download.addon.platform.modrinth.models.ModrinthVersion
+import com.arata.kitsunelabs.launcher.game.download.addon.utils.getMcMod
+import com.arata.kitsunelabs.launcher.game.download.addon.utils.getTranslations
 import com.arata.kitsunelabs.launcher.utils.file.calculateFileSha1
 import com.arata.kitsunelabs.launcher.utils.logging.Logger
 import com.tencent.mmkv.MMKV
@@ -22,6 +21,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
+import org.jackhuang.hmcl.addon.AddonProjectInfo
 
 private const val TAG = "RemoteMod"
 
@@ -49,7 +49,7 @@ class RemoteMod(
     /**
      * 项目翻译信息
      */
-    var mcMod: ModTranslations.McMod? by mutableStateOf(null)
+    var mcMod: AddonProjectInfo? by mutableStateOf(null)
         private set
 
     /**
@@ -109,7 +109,7 @@ class RemoteMod(
 
                     if (loadFromCache && cachedProject != null) {
                         projectInfo = cachedProject
-                        mcMod = PlatformClasses.MOD.getTranslations().getModBySlugId(cachedProject.slug)
+                        mcMod = PlatformClasses.MOD.getTranslations()?.getInfoByCurseForgeId(cachedProject.slug)
                     } else {
                         ensureActive()
                         remoteFile?.let { modFile ->

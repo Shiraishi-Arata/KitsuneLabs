@@ -22,7 +22,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import com.arata.kitsunelabs.launcher.setting.AllSettings
+import com.arata.kitsunelabs.launcher.setting.LauncherSettings
 import com.arata.kitsunelabs.launcher.setting.enums.isLauncherInDarkTheme
 import com.arata.kitsunelabs.launcher.utils.festival.Festival
 
@@ -31,7 +31,7 @@ fun FestivalEffects(
     festivals: List<Festival>,
     modifier: Modifier = Modifier,
 ) {
-    val enableEffects = AllSettings.launcherFestivalEffects.state
+    val enableEffects = LauncherSettings.launcherFestivalEffects.state
     val effectTypes = remember(festivals) { FestivalEffectType.of(festivals) }
     if (!enableEffects || effectTypes.isEmpty()) return
 

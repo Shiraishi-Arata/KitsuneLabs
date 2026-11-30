@@ -38,11 +38,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.arata.kitsunelabs.launcher.R
 import com.arata.kitsunelabs.launcher.bridge.CursorShape
 import com.arata.kitsunelabs.launcher.setting.unit.ParcelableSettingUnit
+import com.arata.kitsunelabs.launcher.ui.components.AppDialog
 import com.arata.kitsunelabs.launcher.ui.components.rememberDialogMaxHeight
 import com.arata.kitsunelabs.launcher.ui.screens.main.control_editor.InfoLayoutSliderItem
 import com.arata.kitsunelabs.launcher.ui.theme.cardColor
@@ -60,7 +60,7 @@ fun MouseHotspotEditorDialog(
     cursorShape: CursorShape,
     onClose: () -> Unit
 ) {
-    Dialog(
+    AppDialog(
         onDismissRequest = onClose,
         properties = DialogProperties(
             usePlatformDefaultWidth = false
@@ -113,11 +113,11 @@ fun MouseHotspotEditorDialog(
                             value = hotspot.state.xPercent.toFloat(),
                             onValueChange = { value ->
                                 hotspot.updateState(
-                                    hotspot.state.copy(xPercent = value.toInt())
+                                    hotspot.flow.value.copy(xPercent = value.toInt())
                                 )
                             },
                             onValueChangeFinished = {
-                                hotspot.save(hotspot.state)
+                                hotspot.save(hotspot.flow.value)
                             },
                             decimalFormat = "#0",
                             suffix = "%",
@@ -131,11 +131,11 @@ fun MouseHotspotEditorDialog(
                             value = hotspot.state.yPercent.toFloat(),
                             onValueChange = { value ->
                                 hotspot.updateState(
-                                    hotspot.state.copy(yPercent = value.toInt())
+                                    hotspot.flow.value.copy(yPercent = value.toInt())
                                 )
                             },
                             onValueChangeFinished = {
-                                hotspot.save(hotspot.state)
+                                hotspot.save(hotspot.flow.value)
                             },
                             decimalFormat = "#0",
                             suffix = "%",

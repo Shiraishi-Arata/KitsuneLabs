@@ -13,18 +13,19 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
 import androidx.navigation3.runtime.entryProvider
-import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
-import androidx.navigation3.ui.NavDisplay
-import com.arata.kitsunelabs.launcher.game.download.assets.downloadDependenciesForVersions
-import com.arata.kitsunelabs.launcher.game.download.assets.downloadSingleForVersions
-import com.arata.kitsunelabs.launcher.game.download.assets.platform.PlatformClasses
+import com.arata.kitsunelabs.launcher.game.download.addon.downloadDependenciesForVersions
+import com.arata.kitsunelabs.launcher.game.download.addon.downloadSingleForVersions
+import com.arata.kitsunelabs.launcher.game.download.addon.platform.PlatformClasses
+import com.arata.kitsunelabs.launcher.game.download.addon.quick.toQuickDownloadRequest
 import com.arata.kitsunelabs.launcher.game.version.installed.VersionsManager
+import com.arata.kitsunelabs.launcher.ui.screens.NestedNavDisplay
 import com.arata.kitsunelabs.launcher.ui.screens.NestedNavKey
 import com.arata.kitsunelabs.launcher.ui.screens.NormalNavKey
 import com.arata.kitsunelabs.launcher.ui.screens.TitledNavKey
-import com.arata.kitsunelabs.launcher.ui.screens.content.download.assets.download.DownloadAssetsScreen
-import com.arata.kitsunelabs.launcher.ui.screens.content.download.assets.elements.DownloadSingleOperation
-import com.arata.kitsunelabs.launcher.ui.screens.content.download.assets.search.SearchModScreen
+import com.arata.kitsunelabs.launcher.ui.screens.content.download.addon.download.DownloadAddonScreen
+import com.arata.kitsunelabs.launcher.ui.screens.content.download.addon.elements.DownloadSingleOperation
+import com.arata.kitsunelabs.launcher.ui.screens.content.download.addon.elements.QuickDownloadOperation
+import com.arata.kitsunelabs.launcher.ui.screens.content.download.addon.search.SearchModScreen
 import com.arata.kitsunelabs.launcher.ui.screens.navigateTo
 import com.arata.kitsunelabs.launcher.ui.screens.onBack
 import com.arata.kitsunelabs.launcher.ui.screens.rememberTransitionSpec
@@ -51,7 +52,7 @@ fun DownloadModScreen(
         onCurrentKeyChange(stackTopKey)
         // 进入模组搜索页或项目详情页时，重新扫描当前版本已安装的模组
         // 同版本重复扫描会直接复用内存与持久缓存，且不会清除已有的标注数据
-        if (stackTopKey is NormalNavKey.SearchMod || stackTopKey is NormalNavKey.DownloadAssets) {
+        if (stackTopKey is NormalNavKey.SearchMod || stackTopKey is NormalNavKey.DownloadAddon) {
             installedViewModel.scan(VersionsManager.currentVersion.value)
         }
     }
@@ -85,20 +86,29 @@ fun DownloadModScreen(
         installedProjects = installedProjects,
         onDependencyClicked = { platform, projectId, classes ->
             backStack.navigateTo(
-                NormalNavKey.DownloadAssets(platform, projectId, classes)
+                NormalNavKey.DownloadAddon(platform, projectId, classes)
             )
         }
     )
 
+    var quickOperation by remember {
+        mutableStateOf<QuickDownloadOperation>(QuickDownloadOperation.None)
+    }
+    QuickDownloadOperation(
+        operation = quickOperation,
+        changeOperation = { quickOperation = it },
+        submitError = submitError
+    )
+
     if (backStack.isNotEmpty()) {
-        NavDisplay(
+        NestedNavDisplay(
+            ownerKey = key,
             backStack = backStack,
             modifier = Modifier.fillMaxSize(),
             onBack = {
                 onBack(backStack)
             },
-            entryDecorators = listOf(
-                rememberSaveableStateHolderNavEntryDecorator(),
+            extraDecorators = listOf(
                 rememberViewModelStoreNavEntryDecorator()
             ),
             transitionSpec = rememberTransitionSpec(),
@@ -113,20 +123,26 @@ fun DownloadModScreen(
                         onPlatformChange = {
                             installedViewModel.onPlatformChanged(it)
                         },
-                        installedInfo = installedViewModel::checkProject
-                    ) { platform, projectId, _ ->
-                        backStack.navigateTo(
-                            NormalNavKey.DownloadAssets(platform, projectId, PlatformClasses.MOD)
-                        )
-                    }
+                        installedInfo = installedViewModel::checkProject,
+                        swapToDownload = { platform, projectId, _ ->
+                            backStack.navigateTo(
+                                NormalNavKey.DownloadAddon(platform, projectId, PlatformClasses.MOD)
+                            )
+                        },
+                        onQuickDownload = { data ->
+                            data.toQuickDownloadRequest(PlatformClasses.MOD)?.let { request ->
+                                quickOperation = QuickDownloadOperation.SelectVersion(request)
+                            }
+                        },
+                    )
                 }
-                entry<NormalNavKey.DownloadAssets> { assetsKey ->
-                    DownloadAssetsScreen(
+                entry<NormalNavKey.DownloadAddon> { addonKey ->
+                    DownloadAddonScreen(
                         mainScreenKey = mainScreenKey,
                         parentScreenKey = key,
                         parentCurrentKey = downloadScreenKey,
                         currentKey = downloadModScreenKey,
-                        key = assetsKey,
+                        key = addonKey,
                         eventViewModel = eventViewModel,
                         installedChecker = installedViewModel::checkVersion,
                         onItemClicked = { classes, version, _, deps ->

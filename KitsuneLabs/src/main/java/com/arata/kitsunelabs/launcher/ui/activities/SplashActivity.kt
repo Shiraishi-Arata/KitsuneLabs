@@ -12,26 +12,41 @@ import androidx.compose.material3.Surface
 import androidx.compose.ui.Modifier
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.lifecycleScope
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.arata.kitsunelabs.launcher.BuildKeys
 import com.arata.kitsunelabs.launcher.R
-import com.arata.kitsunelabs.launcher.SplashException
 import com.arata.kitsunelabs.launcher.components.Components
 import com.arata.kitsunelabs.launcher.components.InstallableItem
 import com.arata.kitsunelabs.launcher.components.UnpackComponentsTask
 import com.arata.kitsunelabs.launcher.components.jre.Jre
 import com.arata.kitsunelabs.launcher.components.jre.UnpackJnaTask
 import com.arata.kitsunelabs.launcher.components.jre.UnpackJreTask
-import com.arata.kitsunelabs.launcher.setting.AllSettings
+import com.arata.kitsunelabs.launcher.context.readAssetFile
+import com.arata.kitsunelabs.launcher.legal.AvailableAgreement
+import com.arata.kitsunelabs.launcher.path.GLOBAL_JSON
+import com.arata.kitsunelabs.launcher.setting.GameSettings
+import com.arata.kitsunelabs.launcher.setting.launcherMMKV
 import com.arata.kitsunelabs.launcher.ui.base.BaseAppCompatActivity
+import com.arata.kitsunelabs.launcher.ui.screens.navigateOnce
+import com.arata.kitsunelabs.launcher.ui.screens.splash.SplashOperation
 import com.arata.kitsunelabs.launcher.ui.screens.splash.SplashScreen
 import com.arata.kitsunelabs.launcher.ui.theme.KitsuneLabsTheme
 import com.arata.kitsunelabs.launcher.ui.theme.backgroundColor
 import com.arata.kitsunelabs.launcher.ui.theme.onBackgroundColor
+import com.arata.kitsunelabs.launcher.ui.theme.showThemed
+import com.arata.kitsunelabs.launcher.utils.device.Architecture
 import com.arata.kitsunelabs.launcher.utils.logging.Logger
 import com.arata.kitsunelabs.launcher.viewmodel.SplashBackStackViewModel
 import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.util.concurrent.atomic.AtomicInteger
 
 private const val TAG = "SplashActivity"
@@ -44,26 +59,61 @@ const val IMPORT_TYPE_MODPACK = "modpack"
 const val IMPORT_TYPE_CONTROLS = "controls"
 const val IMPORT_TYPE_UNKNOWN = "unknown"
 
+private const val AGREEMENT_DATA_PATH = "legal/data.json"
+private const val ACCEPTED_AGREEMENT_VERSION_KEY = "acceptedAgreementVersion"
+
 @SuppressLint("CustomSplashScreen")
 @AndroidEntryPoint
 class SplashActivity : BaseAppCompatActivity() {
     private val unpackItems: MutableList<InstallableItem> = ArrayList()
     private val finishedTaskCount = AtomicInteger(0)
+    private var unpackJob: Job? = null
 
     private var pendingImportIntent: Intent? = null
 
     private val backStackViewModel: SplashBackStackViewModel by viewModels()
+    private val _availableAgreement = MutableStateFlow<AvailableAgreement?>(null)
+    private val availableAgreement = _availableAgreement.asStateFlow()
+
+    private fun switchScreen(screen: SplashOperation) {
+        backStackViewModel.splashScreen.backStack.navigateOnce(screen)
+    }
+
+    private suspend fun loadAvailableAgreement(): AvailableAgreement? = runCatching {
+        withContext(Dispatchers.IO) {
+            GLOBAL_JSON.decodeFromString(
+                AvailableAgreement.serializer(),
+                this@SplashActivity.readAssetFile(AGREEMENT_DATA_PATH)
+            )
+        }
+    }.onFailure {
+        Logger.warning(TAG, "Failed to load agreement data", it)
+    }.getOrNull()
+
+    private fun requiresAgreementConsent(): Boolean {
+        val version = availableAgreement.value?.version ?: return false
+        return launcherMMKV().getString(ACCEPTED_AGREEMENT_VERSION_KEY, null) != version
+    }
+
+    private fun acceptCurrentAgreement() {
+        availableAgreement.value?.version?.let {
+            launcherMMKV().putString(ACCEPTED_AGREEMENT_VERSION_KEY, it).apply()
+        }
+    }
+
+    private fun showAgreementUpdateDialog() {
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.agreement_update_title)
+            .setMessage(R.string.agreement_update_message)
+            .setPositiveButton(R.string.generic_confirm) { dialog, _ -> dialog.dismiss() }
+            .showThemed()
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
         super.onCreate(savedInstanceState)
 
         initUnpackItems()
-        checkAllTask()
-
-        if (checkTasksToMain()) {
-            return
-        }
 
         setContent {
             KitsuneLabsTheme {
@@ -74,10 +124,45 @@ class SplashActivity : BaseAppCompatActivity() {
                 ) {
                     SplashScreen(
                         startAllTask = { startAllTask() },
+                        onWelcomeFinished = {
+                            acceptCurrentAgreement()
+                            switchScreen(SplashOperation.Loading)
+                            checkTasksToMain()
+                        },
+                        onExitClick = { finishAffinity() },
+                        availableAgreement = availableAgreement,
                         unpackItems = unpackItems,
                         screenViewModel = backStackViewModel
                     )
                 }
+            }
+        }
+
+        lifecycleScope.launch(Dispatchers.Main) {
+            switchScreen(SplashOperation.Loading)
+
+            // 检查安装包架构与设备不匹配
+            if (!Architecture.isBuildArchCompatible(BuildKeys.BUILD_ARCH, Architecture.getDeviceArchitecture())) {
+                switchScreen(SplashOperation.ArchMismatch)
+                return@launch
+            }
+
+            withContext(Dispatchers.IO) {
+                checkAllTask()
+                val agreement = loadAvailableAgreement()
+                _availableAgreement.update { agreement }
+            }
+
+            // 检查协议同意情况
+            val acceptedAgreementVersion = launcherMMKV().getString(ACCEPTED_AGREEMENT_VERSION_KEY, null)
+            if (requiresAgreementConsent()) {
+                switchScreen(SplashOperation.Welcome)
+                // 曾同意过旧版的协议，发布对话框提醒
+                if (acceptedAgreementVersion != null) {
+                    showAgreementUpdateDialog()
+                }
+            } else {
+                checkTasksToMain()
             }
         }
     }
@@ -104,15 +189,13 @@ class SplashActivity : BaseAppCompatActivity() {
     private fun initUnpackItems() {
         Components.entries.forEach { component ->
             val task = UnpackComponentsTask(this@SplashActivity, component)
-            if (!task.isCheckFailed()) {
-                unpackItems.add(
-                    InstallableItem(
-                        component.displayName,
-                        getString(component.summary),
-                        task
-                    )
+            unpackItems.add(
+                InstallableItem(
+                    component.displayName,
+                    getString(component.summary),
+                    task
                 )
-            }
+            )
         }
         Jre.entries.forEach { jre ->
             val task = UnpackJreTask(this@SplashActivity, jre)
@@ -126,20 +209,17 @@ class SplashActivity : BaseAppCompatActivity() {
                 )
             }
         }
-        val jnaTask = UnpackJnaTask(this@SplashActivity)
-        if (!jnaTask.isCheckFailed()) {
-            unpackItems.add(
-                InstallableItem(
-                    "JNA",
-                    getString(R.string.unpack_screen_jna),
-                    jnaTask
-                )
+        unpackItems.add(
+            InstallableItem(
+                "JNA",
+                getString(R.string.unpack_screen_jna),
+                UnpackJnaTask(this@SplashActivity)
             )
-        }
+        )
         unpackItems.sort()
     }
 
-    private fun checkAllTask() {
+    private suspend fun checkAllTask() {
         //检查应用 assets 目录
         listAssetsPath("runtimes").forEach { filePath ->
             Logger.info(TAG, "The launcher contains the runtime environment: $filePath")
@@ -179,32 +259,42 @@ class SplashActivity : BaseAppCompatActivity() {
     }
 
     private fun startAllTask() {
-        lifecycleScope.launch {
+        if (unpackJob?.isActive == true) return
+        switchScreen(SplashOperation.Unpacking)
+
+        unpackJob = lifecycleScope.launch {
             val jobs = unpackItems
                 .filter {
                     val state = it.state.value
                     state == InstallableItem.State.NOT_STARTED ||
-                    state == InstallableItem.State.PENDING
+                    state == InstallableItem.State.PENDING ||
+                    state == InstallableItem.State.FAILED
                 }
                 .map { item ->
                     launch(Dispatchers.IO) {
                         item.updateState(InstallableItem.State.RUNNING)
-                        runCatching {
+                        item.task.updateMessage(null)
+                        try {
                             item.task.run()
-                        }.onFailure {
-                            throw SplashException(it)
+                            finishedTaskCount.incrementAndGet()
+                            item.updateState(InstallableItem.State.FINISHED)
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (e: Exception) {
+                            Logger.error(TAG, "Failed to install component: ${item.name}", e)
+                            item.task.updateMessage(e.message ?: e.javaClass.simpleName)
+                            item.updateState(InstallableItem.State.FAILED)
                         }
-                        finishedTaskCount.incrementAndGet()
-                        item.updateState(InstallableItem.State.FINISHED)
                     }
                 }
             jobs.joinAll()
-        }.invokeOnCompletion {
-            AllSettings.javaRuntime.apply {
-                //检查并设置默认的Java环境
-                if (getValue().isEmpty()) save(Jre.JRE_8.jreName)
+            if (areAllTasksFinished()) {
+                GameSettings.javaRuntime.apply {
+                    //检查并设置默认的Java环境
+                    if (getValue().isEmpty()) save(Jre.JRE_8.jreName)
+                }
+                finishSplash()
             }
-            finishSplash()
         }
     }
 
@@ -220,21 +310,30 @@ class SplashActivity : BaseAppCompatActivity() {
         }
     }
 
-    private fun checkTasksToMain(): Boolean {
-        if (!areAllTasksFinished()) return false
+    private fun checkTasksToMain() {
+        fun run(): Boolean {
+            if (!areAllTasksFinished()) return false
 
-        Logger.info(TAG, "All content that needs to be extracted is already the latest version!")
+            Logger.info(TAG, "All content that needs to be extracted is already the latest version!")
 
-        if (isImportIntent(intent) && !isLauncherIntent(intent)) {
-            val success = handleImportIntent(intent)
-            if (success) {
-                finish()
-                return true
+            if (isImportIntent(intent) && !isLauncherIntent(intent)) {
+                val success = handleImportIntent(intent)
+                if (success) {
+                    finish()
+                    return true
+                }
             }
+
+            swapToMain()
+            return true
         }
 
-        swapToMain()
-        return true
+        val screen = if (run()) {
+            SplashOperation.Loading
+        } else {
+            SplashOperation.Unpacking
+        }
+        switchScreen(screen)
     }
 
     private fun swapToMain() {
@@ -294,8 +393,7 @@ class SplashActivity : BaseAppCompatActivity() {
     }
 
     private fun isLauncherIntent(intent: Intent?): Boolean {
-        if (intent == null) return false
-        return intent.action == Intent.ACTION_MAIN &&
+        return intent != null && intent.action == Intent.ACTION_MAIN &&
                 intent.categories?.contains(Intent.CATEGORY_LAUNCHER) == true
     }
 

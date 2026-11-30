@@ -4,7 +4,6 @@ import android.content.Context
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -21,7 +20,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -68,11 +66,9 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -92,23 +88,29 @@ import com.arata.kitsunelabs.launcher.game.version.multiplayer.description.Compo
 import com.arata.kitsunelabs.launcher.game.version.multiplayer.description.ServerDescription
 import com.arata.kitsunelabs.launcher.game.version.multiplayer.description.StringDescription
 import com.arata.kitsunelabs.launcher.ui.base.BaseScreen
+import com.arata.kitsunelabs.launcher.ui.components.AppDialog
 import com.arata.kitsunelabs.launcher.ui.components.CardTitleLayout
 import com.arata.kitsunelabs.launcher.ui.components.EdgeDirection
 import com.arata.kitsunelabs.launcher.ui.components.IconTextButton
 import com.arata.kitsunelabs.launcher.ui.components.ImePanContainer
 import com.arata.kitsunelabs.launcher.ui.components.MarqueeText
 import com.arata.kitsunelabs.launcher.ui.components.OwnOutlinedTextField
+import com.arata.kitsunelabs.launcher.ui.components.PullToRefreshLayout
 import com.arata.kitsunelabs.launcher.ui.components.ScalingLabel
 import com.arata.kitsunelabs.launcher.ui.components.ShimmerBox
 import com.arata.kitsunelabs.launcher.ui.components.SimpleAlertDialog
 import com.arata.kitsunelabs.launcher.ui.components.SimpleTextInputField
 import com.arata.kitsunelabs.launcher.ui.components.SingleLineTextCheck
+import com.arata.kitsunelabs.launcher.ui.components.animated
 import com.arata.kitsunelabs.launcher.ui.components.fadeEdge
+import com.arata.kitsunelabs.launcher.ui.components.marquee
+import com.arata.kitsunelabs.launcher.ui.components.rememberAnimatedContext
 import com.arata.kitsunelabs.launcher.ui.components.rememberDialogMaxHeight
 import com.arata.kitsunelabs.launcher.ui.components.verticalScrollWithBar
 import com.arata.kitsunelabs.launcher.ui.screens.NestedNavKey
 import com.arata.kitsunelabs.launcher.ui.screens.NormalNavKey
 import com.arata.kitsunelabs.launcher.ui.screens.TitledNavKey
+import com.arata.kitsunelabs.launcher.ui.screens.content.home.server.ServerCardManager
 import com.arata.kitsunelabs.launcher.ui.screens.content.versions.elements.ComponentText
 import com.arata.kitsunelabs.launcher.ui.screens.content.versions.elements.MinecraftColorText
 import com.arata.kitsunelabs.launcher.ui.screens.content.versions.elements.MinecraftColorTextNormal
@@ -118,7 +120,6 @@ import com.arata.kitsunelabs.launcher.ui.theme.itemColor
 import com.arata.kitsunelabs.launcher.ui.theme.onCardColor
 import com.arata.kitsunelabs.launcher.ui.theme.onItemColor
 import com.arata.kitsunelabs.launcher.utils.animation.getAnimateTween
-import com.arata.kitsunelabs.launcher.utils.animation.swapAnimateDpAsState
 import com.arata.kitsunelabs.launcher.utils.copyText
 import com.arata.kitsunelabs.launcher.utils.logging.Logger
 import com.arata.kitsunelabs.launcher.utils.string.isEmptyOrBlank
@@ -128,6 +129,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -328,8 +330,9 @@ private class ServerListViewModel(
      */
     fun filterServers() {
         searchJob?.cancel()
-        searchJob = viewModelScope.launch {
+        searchJob = viewModelScope.launch(Dispatchers.Default) {
             val servers = filteredServers()
+            if (!isActive) return@launch
             _servers.update { servers }
         }
     }
@@ -366,9 +369,7 @@ private class ServerListViewModel(
         context: Context,
         ip: String
     ) {
-        viewModelScope.launch(Dispatchers.Main) {
-            copyText(label = COPY_LABEL_SERVER_IP, text = ip, context = context)
-        }
+        copyText(label = COPY_LABEL_SERVER_IP, text = ip, context = context)
     }
 
     init {
@@ -490,10 +491,7 @@ fun ServerListScreen(
             version = version
         )
 
-        val yOffset by swapAnimateDpAsState(
-            targetValue = (-40).dp,
-            swapIn = isVisible
-        )
+        val ctx = rememberAnimatedContext(isVisible = isVisible)
 
         ServerDataOperation(
             operation = viewModel.dataOperation,
@@ -520,57 +518,70 @@ fun ServerListScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(all = 12.dp)
-                .offset { IntOffset(x = 0, y = yOffset.roundToPx()) },
+                .animated(ctx),
             paddingValues = PaddingValues()
         ) {
-            when (viewModel.operation) {
-                is ServerListOperation.Loading -> {
-                    Box(
-                        Modifier.fillMaxSize(),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        LoadingIndicator()
-                    }
-                }
-                is ServerListOperation.LoadedData -> {
-                    val servers by viewModel.servers.collectAsStateWithLifecycle()
+            Column (modifier = Modifier.fillMaxSize()) {
+                ServerListHeader(
+                    searchName = viewModel.searchName,
+                    onSearchNameChange = {
+                        viewModel.searchName = it
+                        viewModel.filterServers()
+                    },
+                    onAddServer = {
+                        viewModel.dataOperation = ServerDataOperation.AddServer
+                    },
+                    refreshServers = {
+                        viewModel.loadServer()
+                    },
+                    enabled = viewModel.operation is ServerListOperation.LoadedData,
+                )
 
-                    Column(
-                        modifier = Modifier.fillMaxSize()
-                    ) {
-                        ServerListHeader(
-                            searchName = viewModel.searchName,
-                            onSearchNameChange = {
-                                viewModel.searchName = it
-                                viewModel.filterServers()
-                            },
-                            onAddServer = {
-                                viewModel.dataOperation = ServerDataOperation.AddServer
-                            },
-                            refreshServers = {
-                                viewModel.loadServer()
-                            }
-                        )
+                PullToRefreshLayout(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f),
+                    isRefreshing = false,
+                    enabled = viewModel.operation !is ServerListOperation.Loading,
+                    onRefresh = viewModel::loadServer,
+                ) {
+                    when (viewModel.operation) {
+                        is ServerListOperation.LoadedData -> {
+                            val servers by viewModel.servers.collectAsStateWithLifecycle()
 
-                        ServerListBody(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .weight(1f),
-                            servers = servers,
-                            isSavingServer = viewModel.saving,
-                            onLoad = { viewModel.loadServer(it) },
-                            onRefresh = { viewModel.loadServer(it, true) },
-                            onCopy = { viewModel.copy(context, it) },
-                            onPlay = { address ->
-                                onQuickPlay(version, address)
-                            },
-                            onEdit = { data ->
-                                viewModel.dataOperation = ServerDataOperation.EditServer(data)
-                            },
-                            onDelete = { data ->
-                                viewModel.dataOperation = ServerDataOperation.DeleteServer(data)
+                            ServerListBody(
+                                modifier = Modifier.fillMaxSize(),
+                                servers = servers,
+                                isSavingServer = viewModel.saving,
+                                onLoad = { viewModel.loadServer(it) },
+                                onRefresh = { viewModel.loadServer(it, true) },
+                                onCopy = { viewModel.copy(context, it) },
+                                onPlay = { address ->
+                                    onQuickPlay(version, address)
+                                },
+                                onEdit = { data ->
+                                    viewModel.dataOperation = ServerDataOperation.EditServer(data)
+                                },
+                                onDelete = { data ->
+                                    viewModel.dataOperation = ServerDataOperation.DeleteServer(data)
+                                },
+                                onAddToHome = { server ->
+                                    ServerCardManager.addCard(
+                                        name = server.name,
+                                        serverIp = server.originIp,
+                                        icon = server.icon
+                                    )
+                                }
+                            )
+                        }
+                        is ServerListOperation.Loading -> {
+                            Box(
+                                modifier = Modifier.fillMaxSize(),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                LoadingIndicator()
                             }
-                        )
+                        }
                     }
                 }
             }
@@ -586,7 +597,8 @@ private fun ServerListHeader(
     refreshServers: () -> Unit,
     modifier: Modifier = Modifier,
     inputFieldColor: Color = itemColor(),
-    inputFieldContentColor: Color = onItemColor()
+    inputFieldContentColor: Color = onItemColor(),
+    enabled: Boolean = true,
 ) {
     CardTitleLayout(modifier = modifier) {
         BoxWithConstraints(
@@ -610,7 +622,8 @@ private fun ServerListHeader(
                     },
                     color = inputFieldColor,
                     contentColor = inputFieldContentColor,
-                    singleLine = true
+                    singleLine = true,
+                    enabled = enabled,
                 )
 
                 val scrollState = rememberScrollState()
@@ -634,11 +647,13 @@ private fun ServerListHeader(
                     IconTextButton(
                         onClick = onAddServer,
                         painter = painterResource(R.drawable.ic_add),
-                        text = stringResource(R.string.servers_list_add_server)
+                        text = stringResource(R.string.servers_list_add_server),
+                        enabled = enabled,
                     )
 
                     IconButton(
-                        onClick = refreshServers
+                        onClick = refreshServers,
+                        enabled = enabled,
                     ) {
                         Icon(
                             painter = painterResource(R.drawable.ic_refresh),
@@ -661,6 +676,7 @@ private fun ServerListBody(
     onPlay: (String) -> Unit,
     onEdit: (ServerData) -> Unit,
     onDelete: (ServerData) -> Unit,
+    onAddToHome: (ServerData) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     servers?.let { list ->
@@ -685,7 +701,8 @@ private fun ServerListBody(
                         onCopy = { onCopy(server.originIp) },
                         onPlay = { onPlay(server.originIp) },
                         onEdit = { onEdit(server) },
-                        onDelete = { onDelete(server) }
+                        onDelete = { onDelete(server) },
+                        onAddToHome = { onAddToHome(server) }
                     )
                 }
             }
@@ -720,6 +737,7 @@ private fun ServerItem(
     onPlay: () -> Unit,
     onEdit: () -> Unit,
     onDelete: () -> Unit,
+    onAddToHome: () -> Unit,
     modifier: Modifier = Modifier,
     onClick: () -> Unit = {},
     shape: Shape = MaterialTheme.shapes.large,
@@ -773,7 +791,7 @@ private fun ServerItem(
                     ) {
                         //服务器名称
                         MinecraftColorTextNormal(
-                            modifier = Modifier.basicMarquee(iterations = Int.MAX_VALUE),
+                            modifier = Modifier.marquee(),
                             inputText = item.name,
                             style = MaterialTheme.typography.titleSmall,
                             maxLines = 1
@@ -955,6 +973,29 @@ private fun ServerItem(
                             }
                         )
 
+                        //添加到主页卡片
+                        val homeCards by ServerCardManager.cards.collectAsStateWithLifecycle()
+                        val addedToHome = remember(homeCards, item.originIp) {
+                            homeCards.any { it.record.cardId == item.originIp }
+                        }
+                        DropdownMenuItem(
+                            enabled = !addedToHome,
+                            text = {
+                                Text(text = stringResource(R.string.home_add_version_card))
+                            },
+                            leadingIcon = {
+                                Icon(
+                                    modifier = Modifier.size(20.dp),
+                                    painter = painterResource(R.drawable.ic_add_box_filled),
+                                    contentDescription = stringResource(R.string.home_add_version_card)
+                                )
+                            },
+                            onClick = {
+                                onAddToHome()
+                                expanded = false
+                            }
+                        )
+
                         //编辑服务器
                         DropdownMenuItem(
                             enabled = !isSavingServer,
@@ -1035,6 +1076,17 @@ private fun ServerIcon(
     size: Dp,
     modifier: Modifier = Modifier,
 ) {
+    val sizeModifier = modifier.size(size)
+
+    if (server.icon == null) {
+        Image(
+            modifier = sizeModifier,
+            painter = painterResource(R.drawable.ic_unknown_icon),
+            contentDescription = null
+        )
+        return
+    }
+
     val context = LocalContext.current
 
     val density = LocalDensity.current
@@ -1055,7 +1107,6 @@ private fun ServerIcon(
     )
 
     val state by painter.state.collectAsStateWithLifecycle()
-    val sizeModifier = modifier.size(size)
 
     when (state) {
         AsyncImagePainter.State.Empty -> {
@@ -1083,11 +1134,12 @@ private fun ServerIcon(
  * 服务器描述文本渲染，尝试模仿 Minecraft 原版对于 Component 文本组件的渲染
  */
 @Composable
-private fun DescriptionTextRender(
+fun DescriptionTextRender(
     description: ServerDescription,
     modifier: Modifier = Modifier,
     fontSize: TextUnit = TextUnit.Unspecified,
     maxLines: Int = Int.MAX_VALUE,
+    softWrap: Boolean = false,
 ) {
     when(description) {
         is ComponentDescriptionRoot -> {
@@ -1095,7 +1147,8 @@ private fun DescriptionTextRender(
                 modifier = modifier,
                 descriptions = description.values,
                 fontSize = fontSize,
-                maxLines = maxLines
+                maxLines = maxLines,
+                softWrap = softWrap
             )
         }
         is ComponentDescription -> {
@@ -1103,7 +1156,8 @@ private fun DescriptionTextRender(
                 modifier = modifier,
                 descriptions = listOf(description),
                 fontSize = fontSize,
-                maxLines = maxLines
+                maxLines = maxLines,
+                softWrap = softWrap
             )
         }
         is StringDescription -> {
@@ -1112,7 +1166,8 @@ private fun DescriptionTextRender(
                 modifier = modifier,
                 inputText = value,
                 fontSize = fontSize,
-                maxLines = maxLines
+                maxLines = maxLines,
+                softWrap = softWrap
             )
         }
     }
@@ -1139,7 +1194,7 @@ private fun ServerEditDialog(
         ip.isEmptyOrBlank()
     }
 
-    Dialog(
+    AppDialog(
         onDismissRequest = onDismissRequest,
         properties = DialogProperties(decorFitsSystemWindows = false)
     ) {

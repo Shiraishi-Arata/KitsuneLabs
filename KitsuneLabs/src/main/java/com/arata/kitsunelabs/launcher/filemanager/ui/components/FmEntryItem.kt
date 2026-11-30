@@ -4,9 +4,7 @@ import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -38,11 +36,11 @@ import com.arata.kitsunelabs.launcher.filemanager.ui.theme.fmCardColor
 import com.arata.kitsunelabs.launcher.filemanager.ui.theme.fmOnCardColor
 import com.arata.kitsunelabs.launcher.filemanager.ui.theme.fmSecondaryTextColor
 import com.arata.kitsunelabs.launcher.filemanager.ui.theme.fmSelectionColor
+import com.arata.kitsunelabs.launcher.ui.components.marquee
 import com.arata.kitsunelabs.launcher.utils.file.formatFileSize
 import com.arata.kitsunelabs.launcher.utils.formatDate
 
 /** 文件管理器条目行。 */
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun FmEntryItem(
     entry: FmEntry,
@@ -190,7 +188,7 @@ private fun EntrySubtitle(
     }
 
     Row(
-        modifier = modifier.basicMarquee(Int.MAX_VALUE),
+        modifier = modifier.marquee(),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp)
     ) {
@@ -247,7 +245,9 @@ private fun FmEntryMenu(
 
     DropdownMenu(
         expanded = expanded,
-        onDismissRequest = onDismiss
+        onDismissRequest = onDismiss,
+        shape = MaterialTheme.shapes.large,
+        shadowElevation = 3.dp
     ) {
         if (entry.archiveType == null) {
             if (entry.isFile) {

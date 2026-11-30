@@ -14,6 +14,7 @@ import com.arata.kitsunelabs.launcher.game.control.ControlManager
 import com.arata.kitsunelabs.launcher.ui.components.SimpleAlertDialog
 import com.arata.kitsunelabs.launcher.ui.components.SimpleListDialog
 import com.arata.kitsunelabs.launcher.ui.components.SimpleListItem
+import com.arata.kitsunelabs.launcher.ui.screens.main.control_editor.orUnspecified
 import java.io.File
 
 sealed interface ReplacementControlState {
@@ -70,7 +71,7 @@ private fun ReplacementControlDialog(
             itemLayout = { item, isCurrent, onClick ->
                 SimpleListItem(
                     selected = isCurrent,
-                    itemName = item.controlLayout.info.name.translate(locale),
+                    itemName = item.controlLayout.info.name.translate(locale).orUnspecified(),
                     modifier = Modifier.fillMaxWidth(),
                     onClick = onClick
                 )

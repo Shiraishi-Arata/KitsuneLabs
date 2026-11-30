@@ -1,7 +1,7 @@
 package com.arata.kitsunelabs.launcher.game.version.mod
 
 import android.os.Parcelable
-import com.arata.kitsunelabs.launcher.game.download.assets.platform.Platform
+import com.arata.kitsunelabs.launcher.game.download.addon.platform.Platform
 import kotlinx.parcelize.Parcelize
 
 /**

@@ -31,7 +31,6 @@ import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -58,7 +57,6 @@ import com.arata.kitsunelabs.launcher.filemanager.logic.editor.isKnownTextFile
 import com.arata.kitsunelabs.launcher.filemanager.logic.entry.FmEntry
 import com.arata.kitsunelabs.launcher.filemanager.logic.ops.ConflictResolution
 import com.arata.kitsunelabs.launcher.filemanager.os.FmLog
-import com.arata.kitsunelabs.launcher.filemanager.ui.components.FmAlertDialog
 import com.arata.kitsunelabs.launcher.filemanager.ui.components.FmAppBar
 import com.arata.kitsunelabs.launcher.filemanager.ui.components.FmBottomBar
 import com.arata.kitsunelabs.launcher.filemanager.ui.components.FmCardPosition
@@ -87,6 +85,8 @@ import com.arata.kitsunelabs.launcher.filemanager.viewmodel.FileManagerUiState
 import com.arata.kitsunelabs.launcher.filemanager.viewmodel.FileManagerViewModel
 import com.arata.kitsunelabs.launcher.filemanager.viewmodel.SearchUiState
 import com.arata.kitsunelabs.launcher.filemanager.viewmodel.applyVisibility
+import com.arata.kitsunelabs.launcher.ui.components.PullToRefreshLayout
+import com.arata.kitsunelabs.launcher.ui.components.SimpleAlertDialog
 import com.arata.kitsunelabs.launcher.utils.file.formatFileSize
 import com.arata.kitsunelabs.launcher.utils.formatDate
 import kotlinx.coroutines.delay
@@ -116,7 +116,6 @@ private sealed interface FmOperation {
  * @param onExit 退出文件管理器回调
  * @param onToggleOrientation 横竖屏切换回调
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun FmMainPage(
     vm: FileManagerViewModel,
@@ -153,6 +152,7 @@ fun FmMainPage(
                 onRefresh = { vm.refresh() },
                 onImportFile = { vm.showImportFilesDialog() },
                 onImportDir = { vm.showImportDirDialog() },
+                onBrowseExternal = { vm.browseInExternalManager() },
                 onSearch = { vm.showSearchDialog() },
                 searchEnabled = !searchUi.running,
                 onSortChange = { vm.setSortConfig(it) },
@@ -271,10 +271,13 @@ private fun MainContent(
         rawList
     }
 
-    Box(
+    PullToRefreshLayout(
         modifier = Modifier
             .fillMaxSize()
-            .graphicsLayer { alpha = contentAlpha.value }
+            .graphicsLayer { alpha = contentAlpha.value },
+        isRefreshing = false,
+        enabled = !uiState.refreshing,
+        onRefresh = vm::refresh,
     ) {
         AnimatedContent(
             targetState = contentState,
@@ -747,13 +750,13 @@ private fun FmMainDialogs(
             }
         )
 
-        FmOperation.RangeSelectHelp -> FmAlertDialog(
+        FmOperation.RangeSelectHelp -> SimpleAlertDialog(
             title = stringResource(R.string.fm_range_select_help),
             text = stringResource(R.string.fm_range_select_help_text),
             onDismiss = { updateOperation(FmOperation.None) }
         )
 
-        is FmOperation.EditConfirm -> FmAlertDialog(
+        is FmOperation.EditConfirm -> SimpleAlertDialog(
             title = stringResource(R.string.fm_edit_unknown_title),
             text = stringResource(R.string.fm_edit_unknown_message),
             onConfirm = {

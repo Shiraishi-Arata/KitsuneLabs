@@ -1,8 +1,8 @@
 package com.arata.kitsunelabs.launcher.game.version.mod
 
-import com.arata.kitsunelabs.launcher.game.download.assets.platform.Platform
-import com.arata.kitsunelabs.launcher.game.download.assets.platform.getCFFilesByFingerprints
-import com.arata.kitsunelabs.launcher.game.download.assets.platform.getModrinthVersBySha1
+import com.arata.kitsunelabs.launcher.game.download.addon.platform.Platform
+import com.arata.kitsunelabs.launcher.game.download.addon.platform.getCFFilesByFingerprints
+import com.arata.kitsunelabs.launcher.game.download.addon.platform.getModrinthVersBySha1
 import com.arata.kitsunelabs.launcher.utils.logging.Logger
 import com.tencent.mmkv.MMKV
 import kotlinx.coroutines.CancellationException

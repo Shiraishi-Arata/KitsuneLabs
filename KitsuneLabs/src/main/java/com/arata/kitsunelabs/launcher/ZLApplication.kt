@@ -10,6 +10,7 @@ import coil3.SingletonImageLoader
 import coil3.disk.DiskCache
 import coil3.gif.GifDecoder
 import coil3.memory.MemoryCache
+import coil3.network.ktor3.KtorNetworkFetcherFactory
 import coil3.request.CachePolicy
 import coil3.request.crossfade
 import coil3.svg.SvgDecoder
@@ -20,12 +21,14 @@ import com.arata.kitsunelabs.launcher.coroutine.TaskSystem
 import com.arata.kitsunelabs.launcher.game.account.AccountsManager
 import com.arata.kitsunelabs.launcher.game.path.GamePathManager
 import com.arata.kitsunelabs.launcher.keepalive.TaskKeepAlive
+import com.arata.kitsunelabs.launcher.path.IMAGE_LOADER_CLIENT
 import com.arata.kitsunelabs.launcher.path.PathManager
 import com.arata.kitsunelabs.launcher.setting.loadAllSettings
 import com.arata.kitsunelabs.launcher.ui.activities.showFatalError
 import com.arata.kitsunelabs.launcher.ui.activities.showLauncherCrash
 import com.arata.kitsunelabs.launcher.utils.device.Architecture
 import com.arata.kitsunelabs.launcher.utils.logging.Logger
+import com.arata.kitsunelabs.launcher.utils.network.TLSSecurity
 import com.arata.kitsunelabs.launcher.utils.writeCrashFile
 import com.tencent.mmkv.MMKV
 import dagger.hilt.android.HiltAndroidApp
@@ -41,6 +44,7 @@ class ZLApplication : Application(), SingletonImageLoader.Factory {
 
     override fun onCreate() {
         GlobalContext = this
+        TLSSecurity.install()
         refreshContext(this)
         //初始化任务保活控制器，需在任何任务开始前完成初始化
         TaskKeepAlive.initialize(this)
@@ -115,6 +119,7 @@ class ZLApplication : Application(), SingletonImageLoader.Factory {
                     .build()
             }
             .components {
+                add(KtorNetworkFetcherFactory(IMAGE_LOADER_CLIENT))
                 add(GifDecoder.Factory())
                 add(SvgDecoder.Factory())
             }

@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -30,7 +29,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation3.runtime.entryProvider
-import androidx.navigation3.ui.NavDisplay
 import com.google.gson.JsonSyntaxException
 import com.arata.kitsunelabs.launcher.BuildKeys
 import com.arata.kitsunelabs.launcher.R
@@ -44,10 +42,13 @@ import com.arata.kitsunelabs.launcher.game.version.export.data.getSelectedFiles
 import com.arata.kitsunelabs.launcher.game.version.installed.Version
 import com.arata.kitsunelabs.launcher.game.version.installed.VersionsManager
 import com.arata.kitsunelabs.launcher.ui.base.BaseScreen
+import com.arata.kitsunelabs.launcher.ui.base.VersionViewModelStoreScope
+import com.arata.kitsunelabs.launcher.ui.components.AppAlertDialog
 import com.arata.kitsunelabs.launcher.ui.components.MarqueeText
 import com.arata.kitsunelabs.launcher.ui.components.SimpleAlertDialog
 import com.arata.kitsunelabs.launcher.ui.components.fadeEdge
 import com.arata.kitsunelabs.launcher.ui.components.verticalScrollWithBar
+import com.arata.kitsunelabs.launcher.ui.screens.NestedNavDisplay
 import com.arata.kitsunelabs.launcher.ui.screens.NestedNavKey
 import com.arata.kitsunelabs.launcher.ui.screens.NormalNavKey
 import com.arata.kitsunelabs.launcher.ui.screens.TitledNavKey
@@ -117,6 +118,13 @@ private val selectBlackList = listOf(
     //XXX日志
     ".log", "logs"
 )
+
+/**
+ * @return 是否为版本根目录的版本Json、Jar文件
+ */
+private fun isExcludedVersionFile(fileName: String, currentDepth: Int, versionName: String): Boolean {
+    return currentDepth == 1 && (fileName == "$versionName.json" || fileName == "$versionName.jar")
+}
 
 /**
  * @param versionName 当前游戏版本的自定义名称
@@ -302,11 +310,6 @@ private class ExportModpackViewModel(
         }
     }
 
-    private val packBlackList = listOf(
-        "$versionName.json",
-        "$versionName.jar"
-    )
-
     data class StackNode(
         val dir: File,
         val depth: Int,
@@ -327,7 +330,7 @@ private class ExportModpackViewModel(
             val tempList = ArrayList<FileSelectionData>(files.size)
 
             for (file in files) {
-                if (packBlackList.any { pattern -> file.name.contains(pattern) }) continue
+                if (isExcludedVersionFile(file.name, currentDepth, versionName)) continue
                 //只有根目录的文件才能设置别名
                 val alias = if (currentDepth == 1) getAlias(file.name) else null
 
@@ -436,36 +439,38 @@ fun VersionExportScreen(
         }
     }
 
-    val viewModel = rememberExportModpackViewModel(version = key.version)
+    VersionViewModelStoreScope(version = key.version) {
+        val viewModel = rememberExportModpackViewModel(version = key.version)
 
-    val packExporter by viewModel.packExporter.collectAsStateWithLifecycle()
-    val exportOperation by viewModel.packExportOperation.collectAsStateWithLifecycle()
-    PackExportOperation(
-        operation = exportOperation,
-        onChange = { new ->
-            viewModel.updateOperation(new)
-        },
-        packExporter = packExporter,
-        onCancel = {
-            viewModel.cancelExport()
-        }
-    )
-
-    BaseScreen(
-        screenKey = key,
-        currentKey = backScreenViewModel.mainScreen.currentKey
-    ) {
-        NavigationUI(
-            modifier = Modifier.fillMaxSize(),
-            viewModel = viewModel,
-            key = key,
-            backScreenViewModel = backScreenViewModel,
-            eventViewModel = eventViewModel,
-            exportScreenKey = key.currentKey,
-            onCurrentKeyChange = { key.currentKey = it },
-            backToMainScreen = backToMainScreen,
-            version = key.version
+        val packExporter by viewModel.packExporter.collectAsStateWithLifecycle()
+        val exportOperation by viewModel.packExportOperation.collectAsStateWithLifecycle()
+        PackExportOperation(
+            operation = exportOperation,
+            onChange = { new ->
+                viewModel.updateOperation(new)
+            },
+            packExporter = packExporter,
+            onCancel = {
+                viewModel.cancelExport()
+            }
         )
+
+        BaseScreen(
+            screenKey = key,
+            currentKey = backScreenViewModel.mainScreen.currentKey
+        ) {
+            NavigationUI(
+                modifier = Modifier.fillMaxSize(),
+                viewModel = viewModel,
+                key = key,
+                backScreenViewModel = backScreenViewModel,
+                eventViewModel = eventViewModel,
+                exportScreenKey = key.currentKey,
+                onCurrentKeyChange = { key.currentKey = it },
+                backToMainScreen = backToMainScreen,
+                version = key.version
+            )
+        }
     }
 }
 
@@ -490,7 +495,8 @@ private fun NavigationUI(
     }
 
     if (backStack.isNotEmpty()) {
-        NavDisplay(
+        NestedNavDisplay(
+            ownerKey = key,
             backStack = backStack,
             modifier = modifier,
             onBack = {
@@ -654,7 +660,7 @@ private fun PackExportOperation(
             val dismiss = {
                 onChange(PackExportOperation.None)
             }
-            AlertDialog(
+            AppAlertDialog(
                 onDismissRequest = dismiss,
                 title = {
                     Text(text = stringResource(R.string.versions_export_task_error_title))

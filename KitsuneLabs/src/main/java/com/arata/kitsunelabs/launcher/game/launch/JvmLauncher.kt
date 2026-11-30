@@ -12,7 +12,8 @@ import com.arata.kitsunelabs.launcher.game.multirt.RuntimesManager
 import com.arata.kitsunelabs.launcher.game.path.GamePathManager
 import com.arata.kitsunelabs.launcher.game.path.getGameHome
 import com.arata.kitsunelabs.launcher.path.PathManager
-import com.arata.kitsunelabs.launcher.setting.AllSettings
+import com.arata.kitsunelabs.launcher.setting.GameSettings
+import com.arata.kitsunelabs.launcher.setting.RendererSettings
 import com.arata.kitsunelabs.launcher.ui.activities.runJar
 import com.arata.kitsunelabs.launcher.ui.theme.showThemed
 import com.arata.kitsunelabs.launcher.utils.logging.Logger
@@ -55,13 +56,19 @@ open class JvmLauncher(
             jvmArgs = argList,
             userHome = jvmLaunchInfo.userHome ?: GamePathManager.getUserPath(),
             userArgs = if (jvmLaunchInfo.useUserJvm) {
-                AllSettings.jvmArgs.getValue()
+                GameSettings.jvmArgs.getValue()
             } else {
                 ""
             },
             screenSize = screenSize,
             useLocalLanguage = false
         )
+    }
+
+    override fun initEnv(screenSize: IntSize): MutableMap<String, String> {
+        val envMap = super.initEnv(screenSize)
+        envMap["POJAV_ZINK_PREFER_SYSTEM_DRIVER"] = if (RendererSettings.zinkPreferSystemDriver.getValue()) "1" else "0"
+        return envMap
     }
 
     override fun chdir(): String {
@@ -77,10 +84,19 @@ open class JvmLauncher(
     ): Pair<Runtime, List<String>> {
         val args = jvmLaunchInfo.jvmArgs.splitPreservingQuotes()
 
-        val runtime = jvmLaunchInfo.jreName?.let { jreName ->
+        val runtime = jvmLaunchInfo.jreName?.takeIf { it.isNotEmpty() }?.let { jreName ->
             RuntimesManager.forceReload(jreName)
         } ?: run {
-            RuntimesManager.forceReload(AllSettings.javaRuntime.getValue())
+            // 自动选择开启时优先使用 Java 8，关闭时优先使用默认环境，无效时互相回退
+            val defaultName = GameSettings.javaRuntime.getValue()
+            val name = if (GameSettings.autoPickJavaRuntime.getValue()) {
+                RuntimesManager.getCompatibleJreName(8)
+                    ?: defaultName.takeIf { RuntimesManager.isRuntimeUsable(it) }
+            } else {
+                defaultName.takeIf { RuntimesManager.isRuntimeUsable(it) }
+                    ?: RuntimesManager.getCompatibleJreName(8)
+            } ?: throw IOException("No available Java runtime environment")
+            RuntimesManager.forceReload(name)
         }
 
         val argList: MutableList<String> = ArrayList(

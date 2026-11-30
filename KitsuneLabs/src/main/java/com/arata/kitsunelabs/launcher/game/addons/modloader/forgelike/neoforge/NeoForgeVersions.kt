@@ -2,12 +2,15 @@ package com.arata.kitsunelabs.launcher.game.addons.modloader.forgelike.neoforge
 
 import com.arata.kitsunelabs.launcher.game.addons.mirror.MirrorSource
 import com.arata.kitsunelabs.launcher.game.addons.mirror.SourceType
+import com.arata.kitsunelabs.launcher.game.addons.mirror.mapBMCLMirrorUrls
 import com.arata.kitsunelabs.launcher.game.addons.mirror.orderedByGameSourcePreference
 import com.arata.kitsunelabs.launcher.game.addons.mirror.runMirrorable
 import com.arata.kitsunelabs.launcher.game.addons.modloader.forgelike.neoforge.models.BMCLAPIMaven
 import com.arata.kitsunelabs.launcher.game.addons.modloader.forgelike.neoforge.models.NeoForgedMaven
+import com.arata.kitsunelabs.launcher.path.GLOBAL_JSON
 import com.arata.kitsunelabs.launcher.utils.isChinaMainland
 import com.arata.kitsunelabs.launcher.utils.logging.Logger
+import com.arata.kitsunelabs.launcher.utils.network.fetchStringFromUrls
 import com.arata.kitsunelabs.launcher.utils.network.httpGetJson
 import com.arata.kitsunelabs.launcher.utils.network.withRetry
 import kotlinx.coroutines.CancellationException
@@ -62,10 +65,18 @@ object NeoForgeVersions {
     private suspend fun fetchOfficialVersions() = withContext(Dispatchers.IO) {
         processVersionList(SourceType.OFFICIAL) {
             val neoforge = withRetry(TAG, maxRetries = 2) {
-                httpGetJson<NeoForgedMaven>(url = "https://maven.neoforged.net/api/maven/versions/releases/net/neoforged/neoforge")
+                GLOBAL_JSON.decodeFromString<NeoForgedMaven>(
+                    fetchStringFromUrls(
+                        "https://maven.neoforged.net/api/maven/versions/releases/net/neoforged/neoforge".mapBMCLMirrorUrls()
+                    )
+                )
             }
             val legacyForge = withRetry(TAG, maxRetries = 2) {
-                httpGetJson<NeoForgedMaven>(url = "https://maven.neoforged.net/api/maven/versions/releases/net/neoforged/forge")
+                GLOBAL_JSON.decodeFromString<NeoForgedMaven>(
+                    fetchStringFromUrls(
+                        "https://maven.neoforged.net/api/maven/versions/releases/net/neoforged/forge".mapBMCLMirrorUrls()
+                    )
+                )
             }.copy(isLegacy = true)
 
             neoforge + legacyForge

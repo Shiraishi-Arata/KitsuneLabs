@@ -6,6 +6,7 @@ import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import com.arata.kitsunelabs.launcher.game.addons.modloader.ModLoader
 import com.arata.kitsunelabs.launcher.game.version.installed.VersionInfo
+import com.arata.kitsunelabs.launcher.game.versioninfo.models.checkVersionType
 import com.arata.kitsunelabs.launcher.utils.logging.Logger
 import com.arata.kitsunelabs.launcher.utils.string.isNotEmptyOrBlank
 import java.io.File
@@ -66,7 +67,13 @@ fun parseJsonToVersionInfo(jsonFile: File): VersionInfo? {
             )
         }
         val (versionId, loaderInfos) = detectMinecraftAndLoader(jsonObject)
-        VersionInfo(versionId, quickPlay, loaderInfos)
+        val type = detectMinecraftType(jsonObject)
+        VersionInfo(
+            minecraftVersion = versionId,
+            quickPlay = quickPlay,
+            loaderInfos = loaderInfos,
+            type = checkVersionType(versionId, type)
+        )
     }.getOrElse {
         Logger.error(TAG, "Error parsing version json", it)
         null
@@ -114,6 +121,13 @@ private fun detectMinecraftAndLoader(versionJson: JsonObject): Pair<String, List
     val mcVersion = extractMinecraftVersion(versionJson)
     val loaderInfos = detectModLoaders(versionJson)
     return mcVersion to loaderInfos
+}
+
+private fun detectMinecraftType(versionJson: JsonObject): String? {
+    return versionJson.takeIf { it.has("type") }
+        ?.get("type")
+        ?.takeIf(JsonElement::isJsonPrimitive)
+        ?.asString
 }
 
 private fun extractMinecraftVersion(json: JsonObject): String {
@@ -235,10 +249,6 @@ private fun detectModLoaders(versionJson: JsonObject): List<VersionInfo.LoaderIn
             //LiteLoader
             group == "com.mumfrey" && artifact == "liteloader" ->
                 loaderInfos.add(VersionInfo.LoaderInfo(ModLoader.LITE_LOADER, version))
-
-            //Cleanroom
-            group == "com.cleanroommc" && artifact == "cleanroom" ->
-                loaderInfos.add(VersionInfo.LoaderInfo(ModLoader.CLEANROOM, version))
         }
     }
 

@@ -3,7 +3,7 @@ package com.arata.kitsunelabs.launcher.ui.components
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
-import com.arata.kitsunelabs.launcher.setting.AllSettings
+import com.arata.kitsunelabs.launcher.setting.LauncherSettings
 import com.arata.kitsunelabs.launcher.viewmodel.influencedByBackground
 
 /**
@@ -23,7 +23,7 @@ fun Color.desaturate(factor: Float): Color {
 @Composable
 fun influencedByBackgroundColor(
     color: Color,
-    influencedAlpha: Float = AllSettings.launcherBackgroundOpacity.state.toFloat() / 100f,
+    influencedAlpha: Float = LauncherSettings.launcherBackgroundOpacity.state.toFloat() / 100f,
     enabled: Boolean = true
 ): Color {
     return influencedByBackground(

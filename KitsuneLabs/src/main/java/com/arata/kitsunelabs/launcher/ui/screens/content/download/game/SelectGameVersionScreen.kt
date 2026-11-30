@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -47,7 +46,6 @@ import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.ViewModel
@@ -57,16 +55,19 @@ import com.arata.kitsunelabs.launcher.R
 import com.arata.kitsunelabs.launcher.game.versioninfo.MinecraftVersion
 import com.arata.kitsunelabs.launcher.game.versioninfo.MinecraftVersions
 import com.arata.kitsunelabs.launcher.game.versioninfo.models.isType
-import com.arata.kitsunelabs.launcher.setting.AllSettings
+import com.arata.kitsunelabs.launcher.setting.LauncherSettings
 import com.arata.kitsunelabs.launcher.ui.AndroidStringText
 import com.arata.kitsunelabs.launcher.ui.androidText
 import com.arata.kitsunelabs.launcher.ui.base.BaseScreen
 import com.arata.kitsunelabs.launcher.ui.components.CheckChip
 import com.arata.kitsunelabs.launcher.ui.components.EdgeDirection
 import com.arata.kitsunelabs.launcher.ui.components.LittleTextLabel
+import com.arata.kitsunelabs.launcher.ui.components.PullToRefreshLayout
 import com.arata.kitsunelabs.launcher.ui.components.ScalingLabel
 import com.arata.kitsunelabs.launcher.ui.components.SimpleTextInputField
+import com.arata.kitsunelabs.launcher.ui.components.animated
 import com.arata.kitsunelabs.launcher.ui.components.fadeEdge
+import com.arata.kitsunelabs.launcher.ui.components.rememberAnimatedContext
 import com.arata.kitsunelabs.launcher.ui.screens.NestedNavKey
 import com.arata.kitsunelabs.launcher.ui.screens.NormalNavKey
 import com.arata.kitsunelabs.launcher.ui.screens.TitledNavKey
@@ -74,7 +75,6 @@ import com.arata.kitsunelabs.launcher.ui.screens.content.elements.backgroundGlas
 import com.arata.kitsunelabs.launcher.ui.theme.cardColor
 import com.arata.kitsunelabs.launcher.ui.theme.onCardColor
 import com.arata.kitsunelabs.launcher.utils.animation.getAnimateTween
-import com.arata.kitsunelabs.launcher.utils.animation.swapAnimateDpAsState
 import com.arata.kitsunelabs.launcher.utils.classes.Quadruple
 import com.arata.kitsunelabs.launcher.utils.formatDate
 import com.arata.kitsunelabs.launcher.utils.logging.Logger
@@ -190,7 +190,7 @@ sealed interface SelectGameVersionHost {
 fun SelectGameVersionScreen(
     host: SelectGameVersionHost,
     eventViewModel: EventViewModel,
-    onVersionSelect: (String) -> Unit = {}
+    onVersionSelect: (MinecraftVersion) -> Unit = {}
 ) {
     val viewModel = viewModel(
         key = NormalNavKey.DownloadGame.SelectGameVersion.toString()
@@ -235,73 +235,77 @@ private fun SelectGameVersionContent(
     isVisible: Boolean,
     viewModel: VersionsViewModel,
     eventViewModel: EventViewModel,
-    onVersionSelect: (String) -> Unit
+    onVersionSelect: (MinecraftVersion) -> Unit
 ) {
-    val yOffset by swapAnimateDpAsState(
-        targetValue = (-40).dp,
-        swapIn = isVisible
-    )
+    val ctx = rememberAnimatedContext(isVisible = isVisible)
 
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .offset { IntOffset(x = 0, y = yOffset.roundToPx()) }
+            .animated(ctx)
     ) {
-        when (val state = viewModel.versionState) {
-            is VersionState.Loading -> {
-                Box(
-                    Modifier.fillMaxSize(),
-                    contentAlignment = Alignment.Center
-                ) {
-                    LinearWavyProgressIndicator(
-                        modifier = Modifier.width(168.dp),
-                        wavelength = 32.dp
-                    )
+        PullToRefreshLayout(
+            modifier = Modifier.fillMaxSize(),
+            isRefreshing = false,
+            enabled = viewModel.versionState !is VersionState.Loading,
+            onRefresh = { viewModel.refresh(true) }
+        ) {
+            when (val state = viewModel.versionState) {
+                is VersionState.Loading -> {
+                    Box(
+                        Modifier.fillMaxSize(),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        LinearWavyProgressIndicator(
+                            modifier = Modifier.width(168.dp),
+                            wavelength = 32.dp
+                        )
+                    }
                 }
-            }
 
-            is VersionState.Failure -> {
-                Box(Modifier.fillMaxSize()) {
-                    ScalingLabel(
-                        modifier = Modifier.align(Alignment.Center),
-                        text = {
-                            AndroidStringText(
-                                text = androidText(
-                                    R.string.download_game_failed_to_get_versions,
-                                    state.message
+                is VersionState.Failure -> {
+                    Box(Modifier.fillMaxSize()) {
+                        ScalingLabel(
+                            modifier = Modifier.align(Alignment.Center),
+                            text = {
+                                AndroidStringText(
+                                    text = androidText(
+                                        R.string.download_game_failed_to_get_versions,
+                                        state.message
+                                    )
                                 )
-                            )
-                        },
-                        onClick = {
-                            viewModel.refresh(true)
-                        }
-                    )
+                            },
+                            onClick = {
+                                viewModel.refresh(true)
+                            }
+                        )
+                    }
                 }
-            }
 
-            is VersionState.None -> {
-                Column {
-                    VersionHeader(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 12.dp),
-                        versionFilter = viewModel.versionFilter,
-                        onVersionFilterChange = { viewModel.filterWith(it) },
-                        itemContainerColor = cardColor(),
-                        itemContentColor = onCardColor(),
-                        onRefreshClick = {
-                            viewModel.refresh(true)
-                        }
-                    )
+                is VersionState.None -> {
+                    Column {
+                        VersionHeader(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp),
+                            versionFilter = viewModel.versionFilter,
+                            onVersionFilterChange = { viewModel.filterWith(it) },
+                            itemContainerColor = cardColor(),
+                            itemContentColor = onCardColor(),
+                            onRefreshClick = {
+                                viewModel.refresh(true)
+                            }
+                        )
 
-                    VersionList(
-                        modifier = Modifier.weight(1f),
-                        versions = state.versions,
-                        onVersionSelect = onVersionSelect,
-                        openLink = { url ->
-                            eventViewModel.sendEvent(EventViewModel.Event.OpenLink(url))
-                        }
-                    )
+                        VersionList(
+                            modifier = Modifier.weight(1f),
+                            versions = state.versions,
+                            onVersionSelect = onVersionSelect,
+                            openLink = { url ->
+                                eventViewModel.sendEvent(EventViewModel.Event.OpenLink(url))
+                            }
+                        )
+                    }
                 }
             }
         }
@@ -445,7 +449,7 @@ private fun VersionTypeItem(
 private fun VersionList(
     modifier: Modifier = Modifier,
     versions: List<MinecraftVersion>,
-    onVersionSelect: (String) -> Unit,
+    onVersionSelect: (MinecraftVersion) -> Unit,
     openLink: (url: String) -> Unit
 ) {
     val scrollState = rememberLazyListState()
@@ -464,7 +468,7 @@ private fun VersionList(
                     .padding(vertical = 6.dp),
                 version = version,
                 onClick = {
-                    onVersionSelect(version.version.id)
+                    onVersionSelect(version)
                 },
                 onAccessWiki = { wikiUrl ->
                     openLink(wikiUrl)
@@ -484,7 +488,7 @@ private fun VersionItemLayout(
     influencedByBackground: Boolean = true,
     color: Color = cardColor(influencedByBackground),
     contentColor: Color = onCardColor(),
-    blur: Int = AllSettings.backgroundBlur.state,
+    blur: Int = LauncherSettings.backgroundBlur.state,
 ) {
     val scale = remember { Animatable(initialValue = 0.95f) }
     LaunchedEffect(Unit) {

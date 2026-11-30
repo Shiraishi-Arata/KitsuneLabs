@@ -10,7 +10,6 @@ import com.arata.kitsunelabs.launcher.game.versioninfo.MinecraftVersions
 import com.arata.kitsunelabs.launcher.game.versioninfo.models.AssetIndexJson
 import com.arata.kitsunelabs.launcher.game.versioninfo.models.GameManifest
 import com.arata.kitsunelabs.launcher.game.versioninfo.models.VersionManifest.Version
-import com.arata.kitsunelabs.launcher.utils.classes.Quadruple
 import com.arata.kitsunelabs.launcher.utils.file.ensureDirectory
 import com.arata.kitsunelabs.launcher.utils.file.ensureParentDirectory
 import com.arata.kitsunelabs.launcher.utils.string.isNotEmptyOrBlank
@@ -97,12 +96,14 @@ class BaseMinecraftDownloader(
         scheduleCopy: (targetFile: File) -> Unit
     ) {
         val clientFile = getVersionJarPath(clientName, mcFolder)
-        gameManifest.downloads?.client?.let { client ->
-            scheduleDownload(client.url.mapBMCLMirrorUrls(), client.sha1, clientFile, client.size)
-        } ?: run {
-            //如果未提供下载方式，则很可能是需要复制原版的Jar文件
-            scheduleCopy(clientFile)
-        }
+        gameManifest.downloads?.client
+            ?.takeIf { it.url?.isNotEmptyOrBlank() == true }
+            ?.let { client ->
+                scheduleDownload(client.url.mapBMCLMirrorUrls(), client.sha1, clientFile, client.size)
+            } ?: run {
+                //如果未提供下载方式，则很可能是需要复制原版的Jar文件
+                scheduleCopy(clientFile)
+            }
     }
 
     /** 计划assets资产下载 */
@@ -140,27 +141,27 @@ class BaseMinecraftDownloader(
                 if (library.name.startsWith("org.lwjgl")) return@forEach
 
                 val artifactPath: String = artifactToPath(library) ?: return@forEach
-                val (sha1: String?, url, size, isDownloadable) = library.downloads?.let { downloads ->
-                    downloads.artifact?.let { artifact ->
-                        Quadruple(artifact.sha1, artifact.url, artifact.size, true)
-                    } ?: return@forEach
-                } ?: run {
-                    var isDownloadable = true
-                    val u1 = library.url
+                //downloads 存在但没有 artifact 时，说明是仅含 natives/classifiers 的条目，跳过
+                val artifact = library.downloads?.let { it.artifact ?: return@forEach }
+                val sha1: String? = artifact?.sha1 ?: library.sha1
+                val size: Long = artifact?.size ?: library.size
+
+                var isDownloadable = true
+                val url: String = artifact?.url
+                    ?.takeIf { it.isNotEmptyOrBlank() }
+                    ?: library.url
                         ?.takeIf {
                             // fix(#53): Forge 明明可以不写，但还是给留了个空的值 >:(
                             it.isNotEmptyOrBlank()
                         }
                         ?.replace("http://", "https://")
-                        ?: run {
-                            //对于没有提供下载链接的，可能是需要文件已经安装，而不是临时获取
-                            //不过尝试使用官方源下载，若下载失败则表明这个版本 文件有缺失的情况
-                            isDownloadable = false
-                            "https://libraries.minecraft.net/"
-                        }
-                    val url = u1.let { "${it}$artifactPath" }
-                    Quadruple(library.sha1, url, library.size, isDownloadable)
-                }
+                        ?.let { base -> "${base}$artifactPath" }
+                    ?: run {
+                        //对于没有提供下载链接的，可能是需要文件已经安装，而不是临时获取
+                        //不过尝试使用官方源下载，若下载失败则表明这个版本 文件有缺失的情况
+                        isDownloadable = false
+                        "https://libraries.minecraft.net/$artifactPath"
+                    }
 
                 scheduleDownload(url.mapBMCLMirrorUrls(), sha1, File(targetDir, artifactPath), size, isDownloadable)
             }

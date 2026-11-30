@@ -21,6 +21,7 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.arata.kitsunelabs.ui.guide.GuideHost
+import com.movtery.petlib.PetGazeRouter
 import com.arata.kitsunelabs.launcher.R
 import com.arata.kitsunelabs.launcher.context.COPY_LABEL_LINK
 import com.arata.kitsunelabs.launcher.coroutine.Task
@@ -37,13 +38,16 @@ import com.arata.kitsunelabs.launcher.game.version.installed.VersionsManager
 import com.arata.kitsunelabs.launcher.notification.NotificationManager
 import com.arata.kitsunelabs.launcher.path.PathManager
 import com.arata.kitsunelabs.launcher.path.URL_SUPPORT
-import com.arata.kitsunelabs.launcher.setting.AllSettings
+import com.arata.kitsunelabs.launcher.setting.LauncherSettings
+import com.arata.kitsunelabs.launcher.setting.MiscSettings
 import com.arata.kitsunelabs.launcher.ui.AndroidStringText
 import com.arata.kitsunelabs.launcher.ui.androidText
 import com.arata.kitsunelabs.launcher.ui.base.BaseAppCompatActivity
 import com.arata.kitsunelabs.launcher.ui.base.ObserveFullScreenSetting
 import com.arata.kitsunelabs.launcher.ui.buildAppendedText
 import com.arata.kitsunelabs.launcher.ui.components.SimpleAlertDialog
+import com.arata.kitsunelabs.launcher.ui.guide.GuideKeys
+import com.arata.kitsunelabs.launcher.ui.guide.GuideProgress
 import com.arata.kitsunelabs.launcher.ui.guide.NextTipLabel
 import com.arata.kitsunelabs.launcher.ui.guide.rememberAppGuides
 import com.arata.kitsunelabs.launcher.ui.screens.NestedNavKey
@@ -65,6 +69,7 @@ import com.arata.kitsunelabs.launcher.ui.toAndroidString
 import com.arata.kitsunelabs.launcher.ui.vulkan_checker.VCOperation
 import com.arata.kitsunelabs.launcher.ui.vulkan_checker.VulkanChecker
 import com.arata.kitsunelabs.launcher.upgrade.TooFrequentOperationException
+import com.arata.kitsunelabs.launcher.upgrade.UpgradePrefs
 import com.arata.kitsunelabs.launcher.utils.compareLangTag
 import com.arata.kitsunelabs.launcher.utils.copyText
 import com.arata.kitsunelabs.launcher.utils.festival.getTodayFestivals
@@ -89,6 +94,8 @@ import com.arata.kitsunelabs.launcher.viewmodel.ModpackImportOperation
 import com.arata.kitsunelabs.launcher.viewmodel.ModpackImportViewModel
 import com.arata.kitsunelabs.launcher.viewmodel.ModpackVersionNameOperation
 import com.arata.kitsunelabs.launcher.viewmodel.ScreenBackStackViewModel
+import com.arata.kitsunelabs.launcher.viewmodel.SponsorsDialog
+import com.arata.kitsunelabs.launcher.viewmodel.SponsorsViewModel
 import com.arata.kitsunelabs.launcher.viewmodel.VulkanCheckerViewModel
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.Dispatchers
@@ -101,11 +108,17 @@ private const val TAG = "MainActivity"
 
 @AndroidEntryPoint
 class MainActivity : BaseAppCompatActivity() {
-    override fun isIgnoreNotch(): Boolean = AllSettings.launcherFullScreen.getValue()
+    override fun isIgnoreNotch(): Boolean = LauncherSettings.launcherFullScreen.getValue()
 
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
         FestivalTapObserver.observe(event)
+        PetGazeRouter.onTouchEvent(event)
         return super.dispatchTouchEvent(event)
+    }
+
+    override fun dispatchGenericMotionEvent(event: MotionEvent): Boolean {
+        PetGazeRouter.onGenericMotionEvent(event)
+        return super.dispatchGenericMotionEvent(event)
     }
 
     /**
@@ -147,6 +160,11 @@ class MainActivity : BaseAppCompatActivity() {
      * 启动器更新状态 ViewModel
      */
     val launcherUpgradeViewModel: LauncherUpgradeViewModel by viewModels()
+
+    /**
+     * 当月赞助者 ViewModel
+     */
+    private val sponsorsViewModel: SponsorsViewModel by viewModels()
 
     /**
      * 游戏日志分享菜单 ViewModel
@@ -197,6 +215,13 @@ class MainActivity : BaseAppCompatActivity() {
             }
         }
 
+        //拉取当月赞助者数据
+        lifecycleScope.launch {
+            sponsorsViewModel.loadOnStart(
+                showLastMonth = GuideProgress.isPlayed(GuideKeys.Main) && !isImporting
+            )
+        }
+
         //错误信息展示
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
@@ -229,6 +254,9 @@ class MainActivity : BaseAppCompatActivity() {
                     }
                     is EventViewModel.Event.CheckUpdate -> {
                         checkUpdate()
+                    }
+                    is EventViewModel.Event.ShowSponsors -> {
+                        sponsorsViewModel.openDialog()
                     }
                     is EventViewModel.Event.KeepScreen -> {
                         keepScreen(event.on)
@@ -280,8 +308,8 @@ class MainActivity : BaseAppCompatActivity() {
             }
         }
 
-        val finishedGame = AllSettings.finishedGame
-        val showSponsorship = AllSettings.showSponsorship
+        val finishedGame = MiscSettings.finishedGame
+        val showSponsorship = MiscSettings.showSponsorship
 
         val festivals = getTodayFestivals(
             containsChinese = isChinese(this@MainActivity)
@@ -292,7 +320,7 @@ class MainActivity : BaseAppCompatActivity() {
                 backgroundViewModel = backgroundViewModel,
                 festivals = festivals
             ) {
-                ObserveFullScreenSetting(AllSettings.launcherFullScreen.state)
+                ObserveFullScreenSetting(LauncherSettings.launcherFullScreen.state)
 
                 val guides = rememberAppGuides(eventViewModel)
                 GuideHost(
@@ -465,9 +493,17 @@ class MainActivity : BaseAppCompatActivity() {
                     operation = launcherUpgradeViewModel.operation,
                     onChanged = { launcherUpgradeViewModel.operation = it },
                     onIgnoredClick = { ver ->
-                        AllSettings.lastIgnoredVersion.save(ver)
+                        UpgradePrefs.lastIgnoredVersion = ver
                     },
                     onLinkClick = { eventViewModel.sendEvent(EventViewModel.Event.OpenLink(it)) }
+                )
+
+                //当月赞助者对话框 / 上月赞助者结算报告
+                SponsorsDialog(
+                    viewModel = sponsorsViewModel,
+                    onSupportClick = {
+                        eventViewModel.sendEvent(EventViewModel.Event.OpenLink(URL_SUPPORT))
+                    }
                 )
 
                 //版本修改操作流程

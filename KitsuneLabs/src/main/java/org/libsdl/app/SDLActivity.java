@@ -51,7 +51,9 @@ import androidx.appcompat.app.AlertDialog;
 
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
+import com.arata.kitsunelabs.launcher.bridge.ZLNativeInvoker;
 import com.arata.kitsunelabs.launcher.game.sdl.SdlBridge;
+import com.arata.kitsunelabs.launcher.ui.theme.NativeThemeUtilsKt;
 import com.arata.kitsunelabs.launcher.utils.logging.Logger;
 
 import java.io.FileNotFoundException;
@@ -1456,7 +1458,7 @@ public class SDLActivity extends Activity implements View.OnSystemUiVisibilityCh
     }
 
     /**
-     * VMActivity 的 TextureView/SurfaceView 的 IME 可见性上报入口
+     * VMActivity 的 TextureView 的 IME 可见性上报入口
      */
     public static void notifyImeVisibilityChanged(boolean visible) {
         SdlImeController.notifyVisibilityChanged(visible);
@@ -1488,6 +1490,18 @@ public class SDLActivity extends Activity implements View.OnSystemUiVisibilityCh
 
     public static boolean handleKeyEvent(View v, int keyCode, KeyEvent event, InputConnection ic) {
         if (!SdlBridge.getSdlEnabled()) return false;
+        //输入法（软键盘）合成的可打印字符事件不代表游戏按键：
+        //不生成 SDL 按键事件，仅在文本通道可接收时转为文本提交
+        if ((event.getFlags() & KeyEvent.FLAG_SOFT_KEYBOARD) != 0 && isTextInputEvent(event)) {
+            if (event.getAction() == KeyEvent.ACTION_DOWN && SdlImeController.isInputAccepted()) {
+                if (ic != null) {
+                    ic.commitText(String.valueOf((char) event.getUnicodeChar()), 1);
+                } else {
+                    SDLInputConnection.nativeCommitText(String.valueOf((char) event.getUnicodeChar()), 1);
+                }
+            }
+            return true;
+        }
         int deviceId = event.getDeviceId();
         int source = event.getSource();
 
@@ -1667,7 +1681,7 @@ public class SDLActivity extends Activity implements View.OnSystemUiVisibilityCh
                     }
                 }
 
-                AlertDialog dialog = builder.create();
+                AlertDialog dialog = NativeThemeUtilsKt.createThemed(builder);
                 dialog.setOnDismissListener(unused -> latch.countDown());
                 for (int i = 3; i < buttonIds.length; ++i) {
                     final int id = buttonIds[i];
@@ -1918,15 +1932,7 @@ public class SDLActivity extends Activity implements View.OnSystemUiVisibilityCh
     public static boolean openURL(String url)
     {
         try {
-            Intent i = new Intent(Intent.ACTION_VIEW);
-            i.setData(Uri.parse(url));
-
-            int flags = Intent.FLAG_ACTIVITY_NO_HISTORY
-                      | Intent.FLAG_ACTIVITY_MULTIPLE_TASK
-                      | Intent.FLAG_ACTIVITY_NEW_DOCUMENT;
-            i.addFlags(flags);
-
-            mSingleton.startActivity(i);
+            ZLNativeInvoker.openLink(url);
         } catch (Exception ex) {
             return false;
         }

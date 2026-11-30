@@ -1,6 +1,7 @@
 package com.arata.kitsunelabs.launcher.ui.theme
 
 import android.os.Build
+import androidx.compose.foundation.LocalOverscrollFactory
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.material3.MotionScheme
@@ -19,13 +20,14 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import com.materialkolor.PaletteStyle
 import com.materialkolor.dynamicColorScheme
-import com.arata.kitsunelabs.launcher.setting.AllSettings
+import com.arata.kitsunelabs.launcher.setting.LauncherSettings
 import com.arata.kitsunelabs.launcher.setting.enums.isLauncherInDarkTheme
 import com.arata.kitsunelabs.launcher.ui.theme.components.activeMaskView
 import com.arata.kitsunelabs.launcher.utils.festival.Festival
 import com.arata.kitsunelabs.launcher.utils.festival.LocalFestivals
 import com.arata.kitsunelabs.launcher.viewmodel.BackgroundViewModel
 import com.arata.kitsunelabs.launcher.viewmodel.LocalBackgroundViewModel
+import top.yukonga.miuix.kmp.utils.MiuixOverscrollFactory
 
 private val embermireLight = lightColorScheme(
     primary = primaryLight.embermire,
@@ -590,10 +592,10 @@ fun KitsuneLabsTheme(
     festivals: List<Festival> = emptyList(),
     content: @Composable () -> Unit
 ) {
-    val colorTheme = AllSettings.launcherColorTheme.state
-    val customColorInt = AllSettings.launcherCustomColor.state
+    val colorTheme = LauncherSettings.launcherColorTheme.state
+    val customColorInt = LauncherSettings.launcherCustomColor.state
     val customColor = Color(customColorInt)
-    val customPaletteStyle = AllSettings.launcherCustomPaletteStyle.state
+    val customPaletteStyle = LauncherSettings.launcherCustomPaletteStyle.state
 
     val context = LocalContext.current
 
@@ -657,7 +659,8 @@ fun KitsuneLabsTheme(
 
     CompositionLocalProvider(
         LocalBackgroundViewModel provides backgroundViewModel,
-        LocalFestivals provides festivals
+        LocalFestivals provides festivals,
+        LocalOverscrollFactory provides MiuixOverscrollFactory,
     ) {
         MaterialExpressiveTheme(
             colorScheme = currentDisplayScheme,

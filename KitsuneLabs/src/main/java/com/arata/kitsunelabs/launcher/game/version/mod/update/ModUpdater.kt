@@ -7,9 +7,11 @@ import com.arata.kitsunelabs.launcher.coroutine.TitledTask
 import com.arata.kitsunelabs.launcher.coroutine.addTask
 import com.arata.kitsunelabs.launcher.coroutine.buildPhase
 import com.arata.kitsunelabs.launcher.game.addons.modloader.ModLoader
-import com.arata.kitsunelabs.launcher.game.download.assets.platform.getProjectByVersion
+import com.arata.kitsunelabs.launcher.game.download.addon.platform.getProjectByVersion
+import com.arata.kitsunelabs.launcher.game.version.mod.DISABLED_MOD_SUFFIX
 import com.arata.kitsunelabs.launcher.game.version.mod.ModProject
 import com.arata.kitsunelabs.launcher.game.version.mod.RemoteMod
+import com.arata.kitsunelabs.launcher.game.version.mod.isDisabled
 import com.arata.kitsunelabs.launcher.path.PathManager
 import com.arata.kitsunelabs.launcher.ui.androidText
 import com.arata.kitsunelabs.launcher.utils.logging.Logger
@@ -263,7 +265,8 @@ class ModUpdater(
                         //确保所有文件都有效
                         if (modsDir.exists() && oldFile.exists() && cacheFile.exists()) {
                             FileUtils.deleteQuietly(oldFile)
-                            val newFile = File(modsDir, newFileName)
+                            val targetName = if (oldFile.isDisabled()) "$newFileName$DISABLED_MOD_SUFFIX" else newFileName
+                            val newFile = File(modsDir, targetName)
                             cacheFile.copyTo(target = newFile, overwrite = true)
                         }
                     }

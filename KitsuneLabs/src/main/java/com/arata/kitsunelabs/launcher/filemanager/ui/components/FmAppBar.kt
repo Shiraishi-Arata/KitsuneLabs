@@ -2,7 +2,6 @@ package com.arata.kitsunelabs.launcher.filemanager.ui.components
 
 import android.content.res.Configuration
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -13,7 +12,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -37,9 +35,9 @@ import com.arata.kitsunelabs.launcher.filemanager.config.FmConfig
 import com.arata.kitsunelabs.launcher.filemanager.ui.theme.fmSecondaryTextColor
 import com.arata.kitsunelabs.launcher.filemanager.ui.theme.fmTopbarColors
 import com.arata.kitsunelabs.launcher.filemanager.viewmodel.SortConfig
+import com.arata.kitsunelabs.launcher.ui.components.marquee
 
 /** 文件管理器顶部应用栏 */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun FmAppBar(
     currentPath: String,
@@ -54,6 +52,7 @@ fun FmAppBar(
     onRefresh: () -> Unit,
     onImportFile: () -> Unit,
     onImportDir: () -> Unit,
+    onBrowseExternal: () -> Unit,
     onSearch: () -> Unit,
     searchEnabled: Boolean = true,
     onSortChange: (SortConfig) -> Unit,
@@ -130,7 +129,9 @@ fun FmAppBar(
                 onDismissRequest = {
                     menuExpanded = false
                     sortExpanded = false
-                }
+                },
+                shape = MaterialTheme.shapes.large,
+                shadowElevation = 3.dp
             ) {
                 DropdownMenuItem(
                     text = {
@@ -179,6 +180,22 @@ fun FmAppBar(
                     onClick = {
                         menuExpanded = false
                         onImportDir()
+                    }
+                )
+
+                DropdownMenuItem(
+                    text = {
+                        Text(stringResource(R.string.fm_browse_external))
+                    },
+                    leadingIcon = {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_document_search_filled),
+                            contentDescription = null
+                        )
+                    },
+                    onClick = {
+                        menuExpanded = false
+                        onBrowseExternal()
                     }
                 )
 
@@ -264,7 +281,7 @@ fun AppBarSubTexts(
     modifier: Modifier = Modifier
 ) {
     Row(
-        modifier = modifier.basicMarquee(Int.MAX_VALUE),
+        modifier = modifier.marquee(),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp)
     ) {
@@ -307,7 +324,9 @@ private fun SortSubmenu(
 
     DropdownMenu(
         expanded = expanded,
-        onDismissRequest = { onExpandedChange(false) }
+        onDismissRequest = { onExpandedChange(false) },
+        shape = MaterialTheme.shapes.large,
+        shadowElevation = 3.dp
     ) {
         SortMenuItem(
             labelRes = R.string.fm_sort_name,

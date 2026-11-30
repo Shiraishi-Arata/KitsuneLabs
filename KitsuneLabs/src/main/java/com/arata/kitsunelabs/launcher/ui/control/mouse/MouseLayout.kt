@@ -22,16 +22,14 @@ import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import coil3.ImageLoader
 import coil3.compose.AsyncImage
-import coil3.gif.GifDecoder
+import coil3.request.ImageRequest
 import coil3.request.crossfade
-import coil3.svg.SvgDecoder
 import com.arata.kitsunelabs.launcher.R
 import com.arata.kitsunelabs.launcher.bridge.CursorShape
 import com.arata.kitsunelabs.launcher.bridge.ZLBridgeStates
 import com.arata.kitsunelabs.launcher.path.PathManager
-import com.arata.kitsunelabs.launcher.setting.AllSettings
+import com.arata.kitsunelabs.launcher.setting.ControlSettings
 import com.arata.kitsunelabs.launcher.setting.enums.MouseControlMode
 import com.arata.kitsunelabs.launcher.utils.device.PhysicalMouseChecker
 import com.arata.kitsunelabs.launcher.utils.file.child
@@ -103,11 +101,11 @@ val notAllowedPointerFile: File = PathManager.DIR_MOUSE_POINTER.child("not_allow
 @Composable
 fun VirtualPointerLayout(
     modifier: Modifier = Modifier,
-    controlMode: MouseControlMode = AllSettings.mouseControlMode.state,
-    enableMouseClick: Boolean = AllSettings.enableMouseClick.state,
-    longPressTimeoutMillis: Long = AllSettings.mouseLongPressDelay.state.toLong(),
-    requestPointerCapture: Boolean = !AllSettings.physicalMouseMode.state,
-    hideMouseInClickMode: Boolean = AllSettings.hideMouse.state,
+    controlMode: MouseControlMode = ControlSettings.mouseControlMode.state,
+    enableMouseClick: Boolean = ControlSettings.enableMouseClick.state,
+    longPressTimeoutMillis: Long = ControlSettings.mouseLongPressDelay.state.toLong(),
+    requestPointerCapture: Boolean = !ControlSettings.physicalMouseMode.state,
+    hideMouseInClickMode: Boolean = ControlSettings.hideMouse.state,
     lastMousePosition: Offset? = null,
     onTap: (Offset) -> Unit = {},
     onLongPress: () -> Unit = {},
@@ -118,8 +116,8 @@ fun VirtualPointerLayout(
     isMoveOnlyPointer: (PointerId) -> Boolean = { false },
     onOccupiedPointer: (PointerId) -> Unit = {},
     onReleasePointer: (PointerId) -> Unit = {},
-    mouseSize: Dp = AllSettings.mouseSize.state.dp,
-    cursorSensitivity: Int = AllSettings.cursorSensitivity.state,
+    mouseSize: Dp = ControlSettings.mouseSize.state.dp,
+    cursorSensitivity: Int = ControlSettings.cursorSensitivity.state,
     requestFocusKey: Any? = null
 ) {
     val speedFactor = cursorSensitivity / 100f
@@ -251,14 +249,14 @@ fun Modifier.mouseFixedPosition(
         cursorShape
     ) {
         when (cursorShape) {
-            CursorShape.Arrow -> AllSettings.arrowMouseHotspot
-            CursorShape.IBeam -> AllSettings.iBeamMouseHotspot
-            CursorShape.Hand -> AllSettings.linkMouseHotspot
-            CursorShape.CrossHair -> AllSettings.crossHairMouseHotspot
-            CursorShape.ResizeNS -> AllSettings.resizeNSMouseHotspot
-            CursorShape.ResizeEW -> AllSettings.resizeEWMouseHotspot
-            CursorShape.ResizeAll -> AllSettings.resizeAllMouseHotspot
-            CursorShape.NotAllowed -> AllSettings.notAllowedMouseHotspot
+            CursorShape.Arrow -> ControlSettings.arrowMouseHotspot
+            CursorShape.IBeam -> ControlSettings.iBeamMouseHotspot
+            CursorShape.Hand -> ControlSettings.linkMouseHotspot
+            CursorShape.CrossHair -> ControlSettings.crossHairMouseHotspot
+            CursorShape.ResizeNS -> ControlSettings.resizeNSMouseHotspot
+            CursorShape.ResizeEW -> ControlSettings.resizeEWMouseHotspot
+            CursorShape.ResizeAll -> ControlSettings.resizeAllMouseHotspot
+            CursorShape.NotAllowed -> ControlSettings.notAllowedMouseHotspot
         }
     }
     val hotspot = hotspotUnit.state
@@ -298,7 +296,7 @@ fun getMouseFile(
 @Composable
 fun MousePointer(
     modifier: Modifier = Modifier,
-    mouseSize: Dp = AllSettings.mouseSize.state.dp,
+    mouseSize: Dp = ControlSettings.mouseSize.state.dp,
     cursorShape: CursorShape = CursorShape.Arrow,
     mouseFile: File?,
     centerIcon: Boolean = false,
@@ -306,15 +304,6 @@ fun MousePointer(
     crossfade: Boolean = false
 ) {
     val context = LocalContext.current
-    val loader = remember(triggerRefresh, crossfade, mouseSize) {
-        ImageLoader.Builder(context)
-            .components {
-                add(GifDecoder.Factory())
-                add(SvgDecoder.Factory())
-            }
-            .crossfade(crossfade)
-            .build()
-    }
 
     val fileExists by produceState(initialValue = false, triggerRefresh, mouseFile) {
         value = withContext(Dispatchers.IO) { mouseFile?.exists() == true }
@@ -330,15 +319,17 @@ fun MousePointer(
         CursorShape.NotAllowed -> R.drawable.img_mouse_pointer_not_allowed
     }
 
-    val model = remember(fileExists, triggerRefresh, cursorShape) {
-        if (fileExists && mouseFile != null) mouseFile else defaultRes
+    val model = remember(fileExists, triggerRefresh, cursorShape, crossfade) {
+        ImageRequest.Builder(context)
+            .data(if (fileExists && mouseFile != null) mouseFile else defaultRes)
+            .crossfade(crossfade)
+            .build()
     }
 
     val imageAlignment = if (centerIcon) Alignment.Center else Alignment.TopStart
 
     AsyncImage(
         model = model,
-        imageLoader = loader,
         contentDescription = null,
         alignment = imageAlignment,
         contentScale = ContentScale.Fit,

@@ -1,6 +1,5 @@
 package com.arata.kitsunelabs.launcher.ui.upgrade
 
-import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -23,6 +22,7 @@ import androidx.compose.ui.unit.dp
 import com.arata.kitsunelabs.launcher.R
 import com.arata.kitsunelabs.launcher.ui.components.MarqueeText
 import com.arata.kitsunelabs.launcher.ui.components.SimpleListDialog
+import com.arata.kitsunelabs.launcher.ui.components.marquee
 import com.arata.kitsunelabs.launcher.ui.screens.content.elements.DisabledAlpha
 import com.arata.kitsunelabs.launcher.upgrade.RemoteData
 import com.arata.kitsunelabs.launcher.utils.device.Architecture
@@ -122,7 +122,7 @@ private fun UpgradeFileLayout(
                     )
                 }
                 Row(
-                    modifier = Modifier.basicMarquee(Int.MAX_VALUE),
+                    modifier = Modifier.marquee(),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {

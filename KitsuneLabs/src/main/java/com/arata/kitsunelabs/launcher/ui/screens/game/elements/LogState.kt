@@ -2,7 +2,7 @@ package com.arata.kitsunelabs.launcher.ui.screens.game.elements
 
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableStateOf
-import com.arata.kitsunelabs.launcher.setting.AllSettings
+import com.arata.kitsunelabs.launcher.setting.GameSettings
 import com.arata.kitsunelabs.launcher.ui.screens.game.elements.LogState.CLOSE
 import com.arata.kitsunelabs.launcher.ui.screens.game.elements.LogState.SHOW_BEFORE_LOADING
 
@@ -36,7 +36,7 @@ enum class LogState(val value: Boolean) {
 
 fun mutableStateOfLog(): MutableState<LogState> {
     return mutableStateOf(
-        if (AllSettings.showLogAutomatic.getValue()) SHOW_BEFORE_LOADING
+        if (GameSettings.showLogAutomatic.getValue()) SHOW_BEFORE_LOADING
         else CLOSE
     )
 }

@@ -4,7 +4,7 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
 import com.arata.kitsunelabs.launcher.R
-import com.arata.kitsunelabs.launcher.setting.AllSettings
+import com.arata.kitsunelabs.launcher.setting.LauncherSettings
 
 /**
  * 启动器UI深色主题
@@ -25,7 +25,7 @@ enum class DarkMode(val textRes: Int) {
  */
 @Composable
 fun isLauncherInDarkTheme(): Boolean {
-    val value = AllSettings.launcherDarkMode.state
+    val value = LauncherSettings.launcherDarkMode.state
     return key(value) {
         when (value) {
             DarkMode.Enable -> true

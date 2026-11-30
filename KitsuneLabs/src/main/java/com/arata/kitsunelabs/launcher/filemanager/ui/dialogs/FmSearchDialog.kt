@@ -35,7 +35,6 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.arata.kitsunelabs.launcher.R
-import com.arata.kitsunelabs.launcher.filemanager.ui.components.FmAlertDialog
 import com.arata.kitsunelabs.launcher.filemanager.ui.components.FmCheckEditDialog
 import com.arata.kitsunelabs.launcher.filemanager.ui.components.FmDialogSurface
 import com.arata.kitsunelabs.launcher.filemanager.ui.components.FmIcons
@@ -43,6 +42,7 @@ import com.arata.kitsunelabs.launcher.filemanager.ui.theme.fmSecondaryTextColor
 import com.arata.kitsunelabs.launcher.filemanager.viewmodel.SearchHitView
 import com.arata.kitsunelabs.launcher.filemanager.viewmodel.SearchUiState
 import com.arata.kitsunelabs.launcher.ui.components.MarqueeText
+import com.arata.kitsunelabs.launcher.ui.components.SimpleAlertDialog
 import com.arata.kitsunelabs.launcher.ui.components.fadeEdge
 import com.arata.kitsunelabs.launcher.ui.components.lazyScrollWithBar
 
@@ -102,7 +102,7 @@ fun FmSearchTaskDialog(
     searchUi: SearchUiState,
     onCancel: () -> Unit
 ) {
-    FmAlertDialog(
+    SimpleAlertDialog(
         title = stringResource(R.string.generic_search),
         text = {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {

@@ -13,6 +13,7 @@ import com.arata.kitsunelabs.launcher.filemanager.logic.compress.CompressOptions
 import com.arata.kitsunelabs.launcher.filemanager.logic.entry.FmEntry
 import com.arata.kitsunelabs.launcher.filemanager.logic.ops.ConflictResolution
 import com.arata.kitsunelabs.launcher.filemanager.logic.task.TaskManager
+import com.arata.kitsunelabs.launcher.filemanager.logic.task.TaskProgress
 import com.arata.kitsunelabs.launcher.filemanager.logic.task.TaskState
 import com.arata.kitsunelabs.launcher.filemanager.logic.trash.TrashItem
 import com.arata.kitsunelabs.launcher.filemanager.os.FmLog
@@ -27,6 +28,7 @@ import com.arata.kitsunelabs.launcher.filemanager.viewmodel.controllers.PasteCon
 import com.arata.kitsunelabs.launcher.filemanager.viewmodel.controllers.SearchController
 import com.arata.kitsunelabs.launcher.filemanager.viewmodel.controllers.SelectionController
 import com.arata.kitsunelabs.launcher.filemanager.viewmodel.controllers.TrashController
+import com.arata.kitsunelabs.launcher.utils.file.shareFile
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -34,6 +36,7 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import java.io.File
 import java.nio.file.Path
 import java.nio.file.Paths
 import javax.inject.Inject
@@ -95,6 +98,10 @@ class FileManagerViewModel @Inject constructor(
     val dirScan: StateFlow<DirScanUiState?> get() = store.dirScan
     val editorUi: StateFlow<EditorUiState> get() = store.editorUi
     val errorEvents: SharedFlow<String> get() = store.errorEvents
+
+    private val _taskProgress = MutableStateFlow<TaskProgress?>(null)
+    /** 当前任务进度 */
+    val taskProgress: StateFlow<TaskProgress?> = _taskProgress.asStateFlow()
 
     fun initialize() {
         if (_initState.value != FmInitState.Pending) return
@@ -316,6 +323,12 @@ class FileManagerViewModel @Inject constructor(
     /** 是否存在未保存的修改 */
     fun editorHasDirty(): Boolean = editorCtr.hasDirty()
 
+    /** 通过系统分享唤起其他文件管理器应用浏览当前目录 */
+    fun browseInExternalManager() {
+        val dir = store.stateValue().currentDir?.toString() ?: return
+        shareFile(context, File(dir))
+    }
+
     // ---------------- 对话框 / Snackbar ----------------
 
     fun dismissDialog() = store.dismissDialog()
@@ -333,7 +346,7 @@ class FileManagerViewModel @Inject constructor(
         }
         viewModelScope.launch {
             taskManager.progress.collect { p ->
-                store.updateState { it.copy(taskProgress = p) }
+                _taskProgress.value = p
             }
         }
     }

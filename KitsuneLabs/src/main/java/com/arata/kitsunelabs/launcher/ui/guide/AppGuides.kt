@@ -5,6 +5,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.LocalTextStyle
@@ -26,6 +28,7 @@ import com.arata.kitsunelabs.ui.guide.NodeClickMode
 import com.arata.kitsunelabs.ui.guide.rememberGuide
 import com.arata.kitsunelabs.launcher.BuildKeys
 import com.arata.kitsunelabs.launcher.R
+import com.arata.kitsunelabs.launcher.ui.guide.overlays.MainVersionGuideOverlay
 import com.arata.kitsunelabs.launcher.utils.logging.Logger
 import com.arata.kitsunelabs.launcher.viewmodel.EventViewModel
 
@@ -38,6 +41,7 @@ private const val TAG = "AppGuides"
 class AppGuides(
     val mainScreen: GuideController,
     val editorScreen: GuideController,
+    val joystickEvents: GuideController,
 ) {
     /**
      * 启动指定组的引导流，启动成功后记录进度
@@ -47,22 +51,22 @@ class AppGuides(
         val controller = when (group) {
             GuideKeys.Main -> mainScreen
             GuideKeys.Editor -> editorScreen
+            GuideKeys.JoystickEvents -> joystickEvents
         }
         val started = controller.start()
         if (started) {
-            GuideProgress.markPlayed(group)
-            Logger.info(TAG, "Guide started: ${GuideProgress.keyOf(group)}")
+            GuideProgress.markPlayed(group, group.version)
+            Logger.info(TAG, "Guide started: ${GuideProgress.keyOf(group)} v${group.version}")
         }
         return started
     }
 
     /**
-     * 首次启动指定组的引导流，持久化存储，确保引导仅播放一次
-     * @return 是否成功启动（流为空或已有其他流激活时失败，或者播放过）
+     * 启动指定组的引导流，持久化存储播放版本，已播放过当前版本时忽略
+     * @return 是否成功启动（流为空或已有其他流激活时失败，或已播放过当前版本）
      */
     fun startOnce(group: GuideKeys.Keys): Boolean {
-        if (GuideProgress.isPlayed(group)) return false
-        return start(group)
+        return !GuideProgress.isPlayed(group) && start(group)
     }
 }
 
@@ -72,9 +76,10 @@ fun rememberAppGuides(
 ): AppGuides {
     val mainScreen = rememberMainGuides()
     val editorScreen = rememberEditorGuides()
+    val joystickEvents = rememberJoystickEventsGuides()
 
-    val guides = remember(mainScreen, editorScreen) {
-        AppGuides(mainScreen, editorScreen)
+    val guides = remember(mainScreen, editorScreen, joystickEvents) {
+        AppGuides(mainScreen, editorScreen, joystickEvents)
     }
 
     eventViewModel?.let { viewModel ->
@@ -93,7 +98,7 @@ fun rememberAppGuides(
 }
 
 @Composable
-private fun rememberMainGuides() = rememberGuide(holeRadius = 28.dp) {
+private fun rememberMainGuides() = rememberGuide(holeShape = MaterialTheme.shapes.extraLarge) {
     intro {
         GuideCard {
             Text(stringResource(R.string.guide_main_welcome_title, BuildKeys.LAUNCHER_NAME))
@@ -105,11 +110,13 @@ private fun rememberMainGuides() = rememberGuide(holeRadius = 28.dp) {
             Text(stringResource(R.string.guide_main_account))
         }
     }
-    entry(GuideKeys.Main.Step.VersionList) {
-        GuideCard {
-            Text(stringResource(R.string.guide_main_version_list))
-        }
-    }
+    entry(
+        key = GuideKeys.Main.Step.VersionList,
+        overlay = { scope ->
+            MainVersionGuideOverlay(scope)
+        },
+        content = {}
+    )
     entry(GuideKeys.Main.Step.CardDrag) {
         GuideCard {
             Text(stringResource(R.string.guide_main_card_drag_title))
@@ -169,6 +176,13 @@ private fun rememberEditorGuides() = rememberGuide {
             Text(stringResource(R.string.guide_editor_styles_text))
         }
     }
+    entry(GuideKeys.Editor.Step.StyleCabinet) {
+        GuideCard {
+            Text(stringResource(R.string.guide_editor_style_cabinet_title))
+            Text(stringResource(R.string.guide_editor_style_cabinet_text))
+            Text(stringResource(R.string.guide_editor_style_cabinet_note))
+        }
+    }
     entry(GuideKeys.Editor.Step.Preview) {
         GuideCard {
             Text(stringResource(R.string.guide_editor_preview))
@@ -177,6 +191,41 @@ private fun rememberEditorGuides() = rememberGuide {
     entry(GuideKeys.Editor.Step.Save) {
         GuideCard {
             Text(stringResource(R.string.guide_editor_save))
+        }
+    }
+}
+
+@Composable
+private fun rememberJoystickEventsGuides() = rememberGuide {
+    intro {
+        GuideCard {
+            Text(stringResource(R.string.guide_joystick_events_welcome_title))
+            Text(stringResource(R.string.guide_joystick_events_welcome_text))
+        }
+    }
+    entry(GuideKeys.JoystickEvents.Step.Direction) {
+        GuideCard {
+            Text(stringResource(R.string.guide_joystick_events_direction_title))
+            Text(stringResource(R.string.guide_joystick_events_direction_text))
+        }
+    }
+    entry(
+        key = GuideKeys.JoystickEvents.Step.Lock,
+        nodeClick = NodeClickMode.PassThrough,
+        advanceOnScrimClick = false
+    ) {
+        GuideCard {
+            Text(stringResource(R.string.guide_joystick_events_lock_text1))
+            Text(stringResource(R.string.guide_joystick_events_lock_text2))
+            Spacer(Modifier.height(8.dp))
+            Text(stringResource(R.string.guide_joystick_events_lock_text3))
+            Text(stringResource(R.string.guide_joystick_events_lock_text4))
+        }
+    }
+    entry(GuideKeys.JoystickEvents.Step.Events) {
+        GuideCard {
+            Text(stringResource(R.string.guide_joystick_events_events_text1))
+            Text(stringResource(R.string.guide_joystick_events_events_text2))
         }
     }
 }
@@ -226,7 +275,6 @@ private fun GuideCard(
     Box(
         modifier = modifier
             .widthIn(max = 360.dp)
-            .clip(MaterialTheme.shapes.extraLarge)
             .background(Color.Black.copy(alpha = 0.4f))
     ) {
         Column(

@@ -2,8 +2,8 @@ package com.arata.kitsunelabs.launcher.game.version.mod.update
 
 import com.arata.kitsunelabs.launcher.R
 import com.arata.kitsunelabs.launcher.coroutine.Task
-import com.arata.kitsunelabs.launcher.game.download.assets.platform.PlatformVersion
-import com.arata.kitsunelabs.launcher.game.download.assets.platform.mcim.mapMCIMMirrorUrls
+import com.arata.kitsunelabs.launcher.game.download.addon.platform.PlatformVersion
+import com.arata.kitsunelabs.launcher.game.download.addon.platform.mcim.mapMCIMMirrorUrls
 import com.arata.kitsunelabs.launcher.game.download.engine.findHttpCode
 import com.arata.kitsunelabs.launcher.game.version.download.DEFAULT_DOWNLOAD_THREADS
 import com.arata.kitsunelabs.launcher.game.version.download.DownloadTask

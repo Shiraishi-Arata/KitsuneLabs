@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -39,6 +38,7 @@ import com.arata.kitsunelabs.launcher.setting.unit.EnumSettingUnit
 import com.arata.kitsunelabs.launcher.setting.unit.StringListSettingUnit
 import com.arata.kitsunelabs.launcher.setting.unit.StringSettingUnit
 import com.arata.kitsunelabs.launcher.ui.components.IDItem
+import com.arata.kitsunelabs.launcher.ui.components.LittleTextLabel
 import com.arata.kitsunelabs.launcher.ui.components.SimpleListItem
 import com.arata.kitsunelabs.launcher.ui.components.TitleAndSummary
 import com.arata.kitsunelabs.launcher.ui.screens.content.elements.DisabledAlpha
@@ -210,10 +210,9 @@ fun <E> ListSettingsCard(
         innerShape = innerShape,
         summary = summary,
         middleLayout = {
-            Text(
-                modifier = Modifier.alpha(0.7f),
-                text = stringResource(R.string.settings_element_selected, getItemText(selectedItem)),
-                style = MaterialTheme.typography.labelSmall
+            LittleTextLabel(
+                text = getItemText(selectedItem),
+                textStyle = MaterialTheme.typography.labelSmall,
             )
         },
         trailingIcon = trailingIcon,

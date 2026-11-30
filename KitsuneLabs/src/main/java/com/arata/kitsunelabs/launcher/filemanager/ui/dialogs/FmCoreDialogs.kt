@@ -30,7 +30,6 @@ import androidx.compose.ui.unit.dp
 import com.arata.kitsunelabs.launcher.R
 import com.arata.kitsunelabs.launcher.filemanager.logic.entry.FmEntry
 import com.arata.kitsunelabs.launcher.filemanager.ui.components.ExposedDropdown
-import com.arata.kitsunelabs.launcher.filemanager.ui.components.FmAlertDialog
 import com.arata.kitsunelabs.launcher.filemanager.ui.components.FmDialogSurface
 import com.arata.kitsunelabs.launcher.filemanager.ui.components.FmEditDialog
 import com.arata.kitsunelabs.launcher.filemanager.ui.components.PropertyRow
@@ -38,6 +37,7 @@ import com.arata.kitsunelabs.launcher.filemanager.ui.components.fmFilenameInvali
 import com.arata.kitsunelabs.launcher.filemanager.ui.theme.fmErrorColor
 import com.arata.kitsunelabs.launcher.filemanager.viewmodel.DirScanUiState
 import com.arata.kitsunelabs.launcher.ui.components.OwnOutlinedTextField
+import com.arata.kitsunelabs.launcher.ui.components.SimpleAlertDialog
 import com.arata.kitsunelabs.launcher.utils.file.formatFileSize
 
 private enum class CreateType {
@@ -195,7 +195,7 @@ fun FmDeleteConfirmDialog(
 ) {
     var toTrash by remember { mutableStateOf(true) }
 
-    FmAlertDialog(
+    SimpleAlertDialog(
         title = stringResource(R.string.generic_delete),
         text = {
             Column(
@@ -228,7 +228,8 @@ fun FmDeleteConfirmDialog(
         },
         confirmText = stringResource(R.string.generic_delete),
         onConfirm = { onConfirm(toTrash) },
-        onDismiss = onDismiss
+        onCancel = onDismiss,
+        onDismissRequest = onDismiss
     )
 }
 
@@ -313,7 +314,7 @@ fun FmPropertyDialog(
     }
     val dirStats = dirScan?.stats
 
-    FmAlertDialog(
+    SimpleAlertDialog(
         title = stringResource(R.string.fm_property),
         text = {
             Column(modifier = Modifier.fillMaxWidth()) {

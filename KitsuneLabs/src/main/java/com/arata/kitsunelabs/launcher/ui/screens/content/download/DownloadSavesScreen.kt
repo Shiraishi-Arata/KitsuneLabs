@@ -12,18 +12,19 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
 import androidx.navigation3.runtime.entryProvider
-import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
-import androidx.navigation3.ui.NavDisplay
-import com.arata.kitsunelabs.launcher.game.download.assets.downloadDependenciesForVersions
-import com.arata.kitsunelabs.launcher.game.download.assets.downloadSingleForVersions
-import com.arata.kitsunelabs.launcher.game.download.assets.platform.PlatformClasses
+import com.arata.kitsunelabs.launcher.game.download.addon.downloadDependenciesForVersions
+import com.arata.kitsunelabs.launcher.game.download.addon.downloadSingleForVersions
+import com.arata.kitsunelabs.launcher.game.download.addon.platform.PlatformClasses
+import com.arata.kitsunelabs.launcher.game.download.addon.quick.toQuickDownloadRequest
 import com.arata.kitsunelabs.launcher.game.version.saves.unpackSaveZip
+import com.arata.kitsunelabs.launcher.ui.screens.NestedNavDisplay
 import com.arata.kitsunelabs.launcher.ui.screens.NestedNavKey
 import com.arata.kitsunelabs.launcher.ui.screens.NormalNavKey
 import com.arata.kitsunelabs.launcher.ui.screens.TitledNavKey
-import com.arata.kitsunelabs.launcher.ui.screens.content.download.assets.download.DownloadAssetsScreen
-import com.arata.kitsunelabs.launcher.ui.screens.content.download.assets.elements.DownloadSingleOperation
-import com.arata.kitsunelabs.launcher.ui.screens.content.download.assets.search.SearchSavesScreen
+import com.arata.kitsunelabs.launcher.ui.screens.content.download.addon.download.DownloadAddonScreen
+import com.arata.kitsunelabs.launcher.ui.screens.content.download.addon.elements.DownloadSingleOperation
+import com.arata.kitsunelabs.launcher.ui.screens.content.download.addon.elements.QuickDownloadOperation
+import com.arata.kitsunelabs.launcher.ui.screens.content.download.addon.search.SearchSavesScreen
 import com.arata.kitsunelabs.launcher.ui.screens.navigateTo
 import com.arata.kitsunelabs.launcher.ui.screens.onBack
 import com.arata.kitsunelabs.launcher.ui.screens.rememberTransitionSpec
@@ -87,20 +88,29 @@ fun DownloadSavesScreen(
         },
         onDependencyClicked = { platform, projectId, classes ->
             backStack.navigateTo(
-                NormalNavKey.DownloadAssets(platform, projectId, classes)
+                NormalNavKey.DownloadAddon(platform, projectId, classes)
             )
         }
     )
 
+    var quickOperation by remember {
+        mutableStateOf<QuickDownloadOperation>(QuickDownloadOperation.None)
+    }
+    QuickDownloadOperation(
+        operation = quickOperation,
+        changeOperation = { quickOperation = it },
+        submitError = submitError
+    )
+
     if (backStack.isNotEmpty()) {
-        NavDisplay(
+        NestedNavDisplay(
+            ownerKey = key,
             backStack = backStack,
             modifier = Modifier.fillMaxSize(),
             onBack = {
                 onBack(backStack)
             },
-            entryDecorators = listOf(
-                rememberSaveableStateHolderNavEntryDecorator(),
+            extraDecorators = listOf(
                 rememberViewModelStoreNavEntryDecorator()
             ),
             transitionSpec = rememberTransitionSpec(),
@@ -111,20 +121,26 @@ fun DownloadSavesScreen(
                         mainScreenKey = mainScreenKey,
                         downloadScreenKey = downloadScreenKey,
                         downloadSavesScreenKey = key,
-                        downloadSavesScreenCurrentKey = downloadSavesScreenKey
-                    ) { platform, projectId, _ ->
-                        backStack.navigateTo(
-                            NormalNavKey.DownloadAssets(platform, projectId, PlatformClasses.SAVES)
-                        )
-                    }
+                        downloadSavesScreenCurrentKey = downloadSavesScreenKey,
+                        swapToDownload = { platform, projectId, _ ->
+                            backStack.navigateTo(
+                                NormalNavKey.DownloadAddon(platform, projectId, PlatformClasses.SAVES)
+                            )
+                        },
+                        onQuickDownload = { data ->
+                            data.toQuickDownloadRequest(PlatformClasses.SAVES)?.let { request ->
+                                quickOperation = QuickDownloadOperation.SelectVersion(request)
+                            }
+                        },
+                    )
                 }
-                entry<NormalNavKey.DownloadAssets> { assetsKey ->
-                    DownloadAssetsScreen(
+                entry<NormalNavKey.DownloadAddon> { addonKey ->
+                    DownloadAddonScreen(
                         mainScreenKey = mainScreenKey,
                         parentScreenKey = key,
                         parentCurrentKey = downloadScreenKey,
                         currentKey = downloadSavesScreenKey,
-                        key = assetsKey,
+                        key = addonKey,
                         eventViewModel = eventViewModel,
                         onItemClicked = { classes, version, _, deps ->
                             operation = if (isUsingMobileData(context)) {

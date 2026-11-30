@@ -27,15 +27,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
 import com.arata.kitsunelabs.ui.layercontroller.event.ClickEvent
 import com.arata.kitsunelabs.ui.layercontroller.observable.ObservableClickEventsProvider
 import com.arata.kitsunelabs.ui.layercontroller.observable.ObservableControlLayer
 import com.arata.kitsunelabs.launcher.R
+import com.arata.kitsunelabs.launcher.ui.components.AppDialog
 import com.arata.kitsunelabs.launcher.ui.components.MarqueeText
 import com.arata.kitsunelabs.launcher.ui.components.fadeEdge
 import com.arata.kitsunelabs.launcher.ui.components.rememberDialogMaxHeight
 import com.arata.kitsunelabs.launcher.ui.screens.main.control_editor.InfoLayoutItem
+import com.arata.kitsunelabs.launcher.ui.screens.main.control_editor.orUnspecified
 import com.arata.kitsunelabs.launcher.ui.theme.cardColor
 import com.arata.kitsunelabs.launcher.ui.theme.itemColor
 import com.arata.kitsunelabs.launcher.ui.theme.onCardColor
@@ -85,7 +86,7 @@ fun EditSwitchLayersVisibilityDialog(
         layerSelected.addAll(selectedLayers)
     }
 
-    Dialog(
+    AppDialog(
         onDismissRequest = onDismissRequest
     ) {
         BoxWithConstraints(
@@ -183,7 +184,7 @@ private fun LayerVisibilityItem(
     ) {
         MarqueeText(
             modifier = Modifier.weight(1f),
-            text = layer.name,
+            text = layer.name.orUnspecified(),
             style = MaterialTheme.typography.bodyMedium
         )
         Checkbox(

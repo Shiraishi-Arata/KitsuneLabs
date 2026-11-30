@@ -1,28 +1,45 @@
+﻿/*
+ * Zalith Launcher 2
+ * Copyright (C) 2025-2026 MovTery <movtery228@qq.com> and contributors
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ * See the GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/gpl-3.0.txt>.
+ */
+
 package com.arata.kitsunelabs.launcher.ui.screens.content
 
-import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LoadingIndicator
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -30,11 +47,13 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInParent
@@ -53,23 +72,31 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.constraintlayout.compose.ConstraintLayout
+import androidx.constraintlayout.compose.Dimension
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.arata.kitsunelabs.ui.cardgrid.state.rememberCardGridState
 import com.arata.kitsunelabs.ui.guide.GuideSide
+import com.arata.kitsunelabs.ui.guide.LocalGuideStep
 import com.arata.kitsunelabs.ui.guide.guideNode
+import com.movtery.petlib.PetAnimation
+import com.movtery.petlib.PetTapReaction
 import com.arata.kitsunelabs.launcher.R
-import com.arata.kitsunelabs.launcher.game.account.Account
 import com.arata.kitsunelabs.launcher.game.account.AccountsManager
 import com.arata.kitsunelabs.launcher.game.account.getAccountTypeName
+import com.arata.kitsunelabs.launcher.game.account.wardrobe.toArmModel
 import com.arata.kitsunelabs.launcher.game.version.installed.Version
 import com.arata.kitsunelabs.launcher.game.version.installed.VersionsManager
-import com.arata.kitsunelabs.launcher.setting.AllSettings
+import com.arata.kitsunelabs.launcher.setting.LauncherSettings
 import com.arata.kitsunelabs.launcher.setting.enums.ActionMenuSide
 import com.arata.kitsunelabs.launcher.ui.base.BaseScreen
+import com.arata.kitsunelabs.launcher.ui.components.AnimatedDirection
 import com.arata.kitsunelabs.launcher.ui.components.BackgroundCard
+import com.arata.kitsunelabs.launcher.ui.components.CutoutBox
 import com.arata.kitsunelabs.launcher.ui.components.MarqueeText
-import com.arata.kitsunelabs.launcher.ui.components.ScalingActionButton
-import com.arata.kitsunelabs.launcher.ui.components.SkinPreview3D
+import com.arata.kitsunelabs.launcher.ui.components.PetModelView
+import com.arata.kitsunelabs.launcher.ui.components.ScalingIconButton
+import com.arata.kitsunelabs.launcher.ui.components.animated
+import com.arata.kitsunelabs.launcher.ui.components.rememberAnimatedContext
 import com.arata.kitsunelabs.launcher.ui.guide.GuideKeys
 import com.arata.kitsunelabs.launcher.ui.screens.NestedNavKey
 import com.arata.kitsunelabs.launcher.ui.screens.NormalNavKey
@@ -81,10 +108,14 @@ import com.arata.kitsunelabs.launcher.ui.screens.content.home.LocalActionMenuDra
 import com.arata.kitsunelabs.launcher.ui.screens.content.home.actionMenuDragAnchor
 import com.arata.kitsunelabs.launcher.ui.screens.content.home.actionMenuDragExclusion
 import com.arata.kitsunelabs.launcher.ui.screens.content.home.rememberActionMenuDragState
+import com.arata.kitsunelabs.launcher.ui.screens.content.home.server.LocalServerCardQuickPlay
 import com.arata.kitsunelabs.launcher.ui.screens.content.home.version.LocalHomeCardLauncher
 import com.arata.kitsunelabs.launcher.ui.screens.content.home.version.LocalHomeCardVersionSettings
-import com.arata.kitsunelabs.launcher.utils.animation.swapAnimateDpAsState
+import com.arata.kitsunelabs.launcher.ui.screens.content.settings.layouts.CardPosition
+import com.arata.kitsunelabs.launcher.ui.screens.content.settings.layouts.rememberSettingsCardShape
 import com.arata.kitsunelabs.launcher.viewmodel.ScreenBackStackViewModel
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 
 private const val ContentWeight = 7f
@@ -100,6 +131,7 @@ fun LauncherScreen(
     backStackViewModel: ScreenBackStackViewModel,
     navigateToVersions: (Version) -> Unit,
     onLaunchGame: (Version?) -> Unit,
+    onQuickPlayServer: (Version?, String) -> Unit,
     onOpenLink: (String) -> Unit,
     startGuideOnce: (GuideKeys.Keys) -> Unit,
 ) {
@@ -113,9 +145,9 @@ fun LauncherScreen(
         currentKey = backStackViewModel.mainScreen.currentKey
     ) { isVisible ->
         val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-        val dockedSide = AllSettings.launcherActionMenuSide.state
+        val dockedSide = LauncherSettings.launcherActionMenuSide.state
         val dragState = rememberActionMenuDragState(
-            onCommit = { side -> AllSettings.launcherActionMenuSide.save(side) }
+            onCommit = { side -> LauncherSettings.launcherActionMenuSide.save(side) }
         )
         dragState.dockedSide = dockedSide
         dragState.isRtl = isRtl
@@ -179,7 +211,7 @@ fun LauncherScreen(
                         modifier = Modifier
                             .guideNode(
                                 key = GuideKeys.Main.Step.CardTip,
-                                holeRadius = 0.dp
+                                holeShape = RectangleShape
                             )
                             .weight(ContentWeight)
                             .offset { IntOffset(x = dragState.previewShift.value.roundToInt(), y = 0) },
@@ -187,6 +219,7 @@ fun LauncherScreen(
                         onLaunchGame = { version ->
                             onLaunchGame(version)
                         },
+                        onQuickPlayServer = onQuickPlayServer,
                         onOpenVersionSettings = navigateToVersions
                     )
                 }
@@ -197,7 +230,6 @@ fun LauncherScreen(
                 }
             }
 
-            val isActionMenuTaller = maxHeight >= 600.dp
             CompositionLocalProvider(LocalActionMenuDrag provides dragState) {
                 Box(
                     modifier = Modifier
@@ -215,10 +247,9 @@ fun LauncherScreen(
                     ActionMenu(
                         modifier = Modifier.fillMaxSize(),
                         isVisible = isVisible,
-                        isTaller = isActionMenuTaller,
                         dockedSide = dockedSide,
                         onLaunchGame = onLaunchGame,
-                        swapTargetValue = if (dockedSide == ActionMenuSide.END) 40.dp else (-40).dp,
+                        swapDirection = if (dockedSide == ActionMenuSide.END) AnimatedDirection.Right else AnimatedDirection.Left,
                         pickUpScale = { dragState.scale },
                         toAccountManageScreen = toAccountManageScreen,
                         toVersionManageScreen = toVersionManageScreen,
@@ -234,98 +265,56 @@ fun LauncherScreen(
 private fun ContentMenu(
     isVisible: Boolean,
     onLaunchGame: (Version) -> Unit,
+    onQuickPlayServer: (Version?, String) -> Unit,
     onOpenVersionSettings: (Version) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val yOffset by swapAnimateDpAsState(
-        targetValue = (-40).dp,
-        swapIn = isVisible
-    )
+    val ctx = rememberAnimatedContext(isVisible = isVisible)
     val gridState = rememberCardGridState()
 
     CompositionLocalProvider(
         LocalHomeCardLauncher provides onLaunchGame,
-        LocalHomeCardVersionSettings provides onOpenVersionSettings
+        LocalHomeCardVersionSettings provides onOpenVersionSettings,
+        LocalServerCardQuickPlay provides onQuickPlayServer
     ) {
         HomeGrid(
             state = gridState,
+            isVisible = isVisible,
             modifier = modifier
                 .fillMaxSize()
-                .offset { IntOffset(x = 0, y = yOffset.roundToPx()) }
+                .animated(ctx)
         )
-    }
-}
-
-@Composable
-private fun AccountAvatarCenter(
-    modifier: Modifier = Modifier,
-    account: Account?,
-    refreshKey: Any? = null,
-    onClick: () -> Unit = {}
-) {
-    Box(
-        modifier = modifier
-            .clip(shape = MaterialTheme.shapes.extraLarge)
-            .clickable(onClick = onClick)
-    ) {
-        Column(
-            modifier = Modifier.padding(all = 12.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            if (account != null) {
-                PlayerFace(
-                    account = account,
-                    avatarSize = 64.dp,
-                    refreshKey = refreshKey
-                )
-            } else {
-                Icon(
-                    modifier = Modifier.size(40.dp),
-                    painter = painterResource(R.drawable.ic_add),
-                    contentDescription = null
-                )
-            }
-
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                Text(
-                    text = account?.username ?: stringResource(R.string.account_add_new_account),
-                    maxLines = 1,
-                    style = MaterialTheme.typography.titleSmall
-                )
-                if (account != null) {
-                    Text(
-                        text = getAccountTypeName(account),
-                        style = MaterialTheme.typography.labelSmall
-                    )
-                }
-            }
-        }
     }
 }
 
 @Composable
 private fun AccountAvatarRow(
     modifier: Modifier = Modifier,
-    account: Account?,
+    avatarSize: Dp = 48.dp,
+    placeholderSize: Dp = 40.dp,
+    textSpacer: Dp = 4.dp,
     refreshKey: Any? = null,
 ) {
+    val account0 by AccountsManager.currentAccountFlow.collectAsStateWithLifecycle()
+    val account = account0
+
     Row(
-        modifier = modifier.padding(all = 12.dp),
+        modifier = modifier.padding(all = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         if (account != null) {
             PlayerFace(
-                modifier = Modifier.padding(start = 4.dp),
+                modifier = Modifier.padding(horizontal = 4.dp),
                 account = account,
-                avatarSize = 48.dp,
+                avatarSize = avatarSize,
                 refreshKey = refreshKey
             )
         } else {
             Icon(
-                modifier = Modifier.size(40.dp),
+                modifier = Modifier
+                    .padding(start = 8.dp, end = 4.dp, top = 2.dp, bottom = 2.dp)
+                    .size(placeholderSize),
                 painter = painterResource(R.drawable.ic_add),
                 contentDescription = null
             )
@@ -333,7 +322,7 @@ private fun AccountAvatarRow(
 
         Column(
             horizontalAlignment = Alignment.Start,
-            verticalArrangement = Arrangement.spacedBy(4.dp)
+            verticalArrangement = Arrangement.spacedBy(textSpacer)
         ) {
             Text(
                 text = account?.username ?: stringResource(R.string.account_add_new_account),
@@ -351,242 +340,363 @@ private fun AccountAvatarRow(
 }
 
 @Composable
+private fun VersionListMenu(
+    show: Boolean,
+    versions: List<Version>,
+    menuAnchor: LayoutCoordinates?,
+    version: Version?,
+    onLaunchGame: (Version?) -> Unit,
+    onDismissRequest: () -> Unit,
+) {
+    val menuAnchorBounds = menuAnchor?.boundsInParent()
+    val menuAnchorX = menuAnchorBounds?.left ?: 0f
+    val menuAnchorHeight = menuAnchorBounds?.height ?: 0f
+
+    DropdownMenu(
+        expanded = show && menuAnchor != null && versions.isNotEmpty(),
+        onDismissRequest = onDismissRequest,
+        modifier = Modifier.width(260.dp),
+        offset = DpOffset(
+            x = with(LocalDensity.current) { menuAnchorX.toDp() },
+            y = with(LocalDensity.current) { (-menuAnchorHeight).toDp() } - 8.dp
+        ),
+        shape = MaterialTheme.shapes.extraLarge
+    ) {
+        versions.forEach { version0 ->
+            DropdownMenuItem(
+                text = {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        CommonVersionInfoLayout(
+                            modifier = Modifier.weight(1f),
+                            version = version0,
+                            iconSize = 28.dp
+                        )
+                        IconButton(
+                            onClick = {
+                                onLaunchGame(version0)
+                                onDismissRequest()
+                            }
+                        ) {
+                            Icon(
+                                painter = painterResource(R.drawable.ic_play_arrow_filled),
+                                contentDescription = stringResource(R.string.main_launch_game),
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                    }
+                },
+                onClick = {
+                    if (version == version0) return@DropdownMenuItem
+                    VersionsManager.saveVersion(version0)
+                    onDismissRequest()
+                }
+            )
+        }
+    }
+}
+
+@Composable
+private fun Modifier.versionLayout(
+    swapToVersionManage: () -> Unit,
+    requestOpenVersionList: () -> Unit,
+) = this
+    .actionMenuDragExclusion()
+    .combinedClickable(
+        role = Role.Button,
+        onClick = swapToVersionManage,
+        onLongClick = requestOpenVersionList,
+    )
+
+
+@Composable
 private fun VersionsContent(
+    version: Version?,
     onLaunchGame: (Version?) -> Unit,
     toVersionManageScreen: () -> Unit,
-    toVersionSettingsScreen: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val version by VersionsManager.currentVersion.collectAsStateWithLifecycle()
-    val isRefreshing by VersionsManager.isRefreshing.collectAsStateWithLifecycle()
+    Row(
+        modifier = modifier.height(IntrinsicSize.Max),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        var showList by remember { mutableStateOf(false) }
+        var versionManagerRow by remember { mutableStateOf<LayoutCoordinates?>(null) }
 
-    var showList by remember { mutableStateOf(false) }
-    var versionManagerRow by remember { mutableStateOf<LayoutCoordinates?>(null) }
-    Column(modifier = modifier) {
-        Box(
-            modifier = Modifier.fillMaxWidth(),
-        ) {
+        if (version == null) {
             Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .fillMaxHeight()
+                    .clickable(onClick = toVersionManageScreen)
+                    .padding(all = 16.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Box(
+                MarqueeText(
+                    modifier = Modifier.weight(1f),
+                    text = stringResource(R.string.versions_manage_no_versions),
+                    style = MaterialTheme.typography.labelMedium,
+                )
+
+                Icon(
+                    painter = painterResource(R.drawable.ic_arrow_right_rounded),
+                    contentDescription = stringResource(R.string.versions_manage_install_new)
+                )
+            }
+        } else {
+            val versions by VersionsManager.versions.collectAsStateWithLifecycle()
+
+            Row(
+                modifier = Modifier.weight(1f),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                // 版本列表
+                VersionListMenu(
+                    show = showList,
+                    versions = versions,
+                    menuAnchor = versionManagerRow,
+                    version = version,
+                    onLaunchGame = onLaunchGame,
+                    onDismissRequest = { showList = false },
+                )
+
+                // 版本名称/描述
+                Column(
                     modifier = Modifier
                         .weight(1f)
+                        .fillMaxHeight()
+                        .versionLayout(
+                            swapToVersionManage = toVersionManageScreen,
+                            requestOpenVersionList = { showList = versions.isNotEmpty() }
+                        )
+                        .padding(horizontal = 8.dp, vertical = 12.dp)
                         .onGloballyPositioned { coordinates ->
                             versionManagerRow = coordinates
                         }
                 ) {
-                    VersionManagerLayout(
-                        isRefreshing = isRefreshing,
-                        version = version,
-                        modifier = Modifier
-                            .padding(8.dp)
-                            .fillMaxWidth(),
-                        swapToVersionManage = toVersionManageScreen,
-                        openListMenu = { showList = true },
+                    MarqueeText(
+                        text = version.getVersionName(),
+                        style = MaterialTheme.typography.labelMedium,
                     )
-                }
-                version?.takeIf { !isRefreshing && it.isValid() }?.let {
-                    IconButton(
-                        modifier = Modifier.padding(end = 8.dp),
-                        onClick = toVersionSettingsScreen
-                    ) {
-                        Icon(
-                            painter = painterResource(R.drawable.ic_settings_filled),
-                            contentDescription = stringResource(R.string.versions_manage_settings)
+                    if (version.isValid()) {
+                        MarqueeText(
+                            text = version.getVersionSummary(),
+                            style = MaterialTheme.typography.labelSmall,
                         )
                     }
                 }
             }
 
-            val menuAnchor = versionManagerRow
-            val menuAnchorBounds = menuAnchor?.boundsInParent()
-            val menuAnchorX = menuAnchorBounds?.left ?: 0f
-            val menuAnchorHeight = menuAnchorBounds?.height ?: 0f
-
-            DropdownMenu(
-                expanded = showList && menuAnchor != null,
-                onDismissRequest = { showList = false },
-                modifier = Modifier.width(260.dp),
-                offset = DpOffset(
-                    x = with(LocalDensity.current) { menuAnchorX.toDp() },
-                    y = with(LocalDensity.current) { (-menuAnchorHeight).toDp() } - 8.dp
-                ),
-                shape = MaterialTheme.shapes.extraLarge
-            ) {
-                val versions by VersionsManager.versions.collectAsStateWithLifecycle()
-                versions.forEach { version0 ->
-                    DropdownMenuItem(
-                        text = {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                CommonVersionInfoLayout(
-                                    modifier = Modifier.weight(1f),
-                                    version = version0,
-                                    iconSize = 28.dp
-                                )
-                                IconButton(
-                                    onClick = {
-                                        onLaunchGame(version0)
-                                        showList = false
-                                    }
-                                ) {
-                                    Icon(
-                                        painter = painterResource(R.drawable.ic_play_arrow_filled),
-                                        contentDescription = stringResource(R.string.main_launch_game),
-                                        tint = MaterialTheme.colorScheme.primary
-                                    )
-                                }
-                            }
-                        },
-                        onClick = {
-                            if (version == version0) return@DropdownMenuItem
-                            VersionsManager.saveVersion(version0)
-                            showList = false
-                        }
-                    )
+            // 启动游戏按钮
+            ScalingIconButton(
+                modifier = Modifier.padding(end = 8.dp),
+                onClick = {
+                    onLaunchGame(null)
                 }
+            ) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_play_arrow_filled),
+                    contentDescription = stringResource(R.string.main_launch_game),
+                )
             }
         }
-
-        ScalingActionButton(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(PaddingValues(horizontal = 12.dp))
-                .padding(bottom = 8.dp),
-            elevation = ButtonDefaults.buttonElevation(defaultElevation = 1.dp),
-            onClick = {
-                onLaunchGame(null)
-            },
-            content = {
-                MarqueeText(text = stringResource(R.string.main_launch_game))
-            }
-        )
     }
 }
 
 @Composable
-private fun ActionMenuCardContent(
+private fun PetModelContent(
+    dockedSide: ActionMenuSide,
     modifier: Modifier = Modifier,
-    account: Account?,
-    onLaunchGame: (Version?) -> Unit,
-    toAccountManageScreen: () -> Unit,
-    toVersionManageScreen: () -> Unit,
-    toVersionSettingsScreen: () -> Unit,
 ) {
-    BackgroundCard(
-        modifier = Modifier
-            .actionMenuDragAnchor()
-            .guideNode(GuideKeys.Main.Step.CardDrag)
-            .then(modifier),
-        shape = MaterialTheme.shapes.extraLarge
-    ) {
-        ConstraintLayout(
-            modifier = Modifier.fillMaxSize()
-        ) {
-            val (accountAvatar, versionManagerLayout) = createRefs()
+    val account by AccountsManager.currentAccountFlow.collectAsStateWithLifecycle()
+    val refreshWardrobe by AccountsManager.refreshWardrobe.collectAsStateWithLifecycle()
 
-            AccountAvatarCenter(
-                modifier = Modifier
-                    .constrainAs(accountAvatar) {
-                        top.linkTo(parent.top)
-                        bottom.linkTo(versionManagerLayout.top)
-                        start.linkTo(parent.start)
-                        end.linkTo(parent.end)
-                    }.guideNode(
-                        key = GuideKeys.Main.Step.Account,
-                        preferSide = GuideSide.Below
-                    ),
-                account = account,
-                onClick = toAccountManageScreen
-            )
+    val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    // 偏航角符号与停泊侧相反，让模型面向屏幕内容一侧
+    val (yaw, lightAzimuth) = remember(dockedSide, isRtl) {
+        fun sum(base: Float): Float {
+            return ((if (dockedSide == ActionMenuSide.START) base else -base) * (if (isRtl) -1 else 1))
+        }
+        Math.toRadians(sum(35f).toDouble()).toFloat() to sum(20f)
+    }
 
-            VersionsContent(
-                modifier = Modifier.constrainAs(versionManagerLayout) {
-                    start.linkTo(parent.start)
-                    end.linkTo(parent.end)
-                    bottom.linkTo(parent.bottom)
-                },
-                onLaunchGame = onLaunchGame,
-                toVersionManageScreen = toVersionManageScreen,
-                toVersionSettingsScreen = toVersionSettingsScreen,
-            )
+    val armModel = account?.skinModelType?.toArmModel()
+    val skinStamp = account?.getSkinFile()?.lastModified()
+    val capeStamp = account?.getCapeFile()?.lastModified()
+    val skinBytes by produceState<ByteArray?>(null, account, refreshWardrobe, skinStamp) {
+        value = withContext(Dispatchers.IO) {
+            account?.getSkinFile()?.takeIf { it.exists() }
+                ?.inputStream()?.use { it.readBytes() }
         }
     }
+    val capeBytes by produceState<ByteArray?>(null, account, refreshWardrobe, capeStamp) {
+        value = withContext(Dispatchers.IO) {
+            account?.getCapeFile()?.takeIf { it.exists() }
+                ?.inputStream()?.use { it.readBytes() }
+        }
+    }
+
+    PetModelView(
+        modifier = modifier,
+        skin = skinBytes,
+        cape = capeBytes,
+        arm = armModel,
+        yaw = yaw,
+        lightAzimuth = lightAzimuth,
+        animation = PetAnimation.Idle,
+        tapReaction = PetTapReaction.Interact,
+        dragYaw = false
+    )
 }
 
 @Composable
-private fun ActionMenuTallerContent(
+private fun ActionMenuContent(
     modifier: Modifier = Modifier,
-    account: Account?,
     dockedSide: ActionMenuSide,
     onLaunchGame: (Version?) -> Unit,
     toAccountManageScreen: () -> Unit,
     toVersionManageScreen: () -> Unit,
     toVersionSettingsScreen: () -> Unit,
 ) {
-    val refreshWardrobe by AccountsManager.refreshWardrobe.collectAsStateWithLifecycle()
-    val skinFile = remember(account, refreshWardrobe) {
-        account?.getSkinFile()?.takeIf { it.exists() }
-    }
-    val capeFile = remember(account, refreshWardrobe) {
-        account?.getCapeFile()?.takeIf { it.exists() }
-    }
-
-    Column(
+    ConstraintLayout(
         modifier = Modifier
             .actionMenuDragAnchor()
             .guideNode(
                 key = GuideKeys.Main.Step.CardDrag,
-                holeRadius = 0.dp,
+                holeShape = MaterialTheme.shapes.extraLarge,
             )
-            .then(modifier),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+            .then(modifier)
     ) {
-        val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-        val azimuth = (if (dockedSide == ActionMenuSide.START) -35 else 35) * (if (isRtl) -1 else 1)
+        val (versionLayout, petModel) = createRefs()
 
-        SkinPreview3D(
+        PetModelContent(
             modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth(),
-            skinFile = skinFile,
-            capeFile = capeFile,
-            modelType = account?.skinModelType,
-            interactionEnabled = false,
-            azimuth = azimuth,
+                .fillMaxWidth()
+                .constrainAs(petModel) {
+                    start.linkTo(parent.start)
+                    end.linkTo(parent.end)
+                    top.linkTo(parent.top)
+                    bottom.linkTo(anchor = versionLayout.top)
+                    height = Dimension.fillToConstraints
+                },
+            dockedSide = dockedSide,
         )
 
-        BackgroundCard(
+        Column(
             modifier = Modifier
-                .guideNode(
-                    key = GuideKeys.Main.Step.Account,
-                    preferSide = GuideSide.Above,
-                    holeRadius = 28.dp
-                )
-                .fillMaxWidth(),
-            shape = MaterialTheme.shapes.extraLarge,
-            onClick = toAccountManageScreen
+                .fillMaxWidth()
+                .constrainAs(versionLayout) {
+                    bottom.linkTo(anchor = parent.bottom)
+                },
+            verticalArrangement = Arrangement.spacedBy(2.dp)
         ) {
-            AccountAvatarRow(
-                modifier = Modifier.fillMaxWidth(),
-                account = account,
-            )
-        }
+            val accShape = rememberSettingsCardShape(CardPosition.Top)
+            val bottomShape = rememberSettingsCardShape(CardPosition.Bottom)
 
-        BackgroundCard(
-            modifier = Modifier.fillMaxWidth(),
-            shape = MaterialTheme.shapes.extraLarge,
-        ) {
-            VersionsContent(
-                modifier = Modifier.fillMaxWidth(),
-                onLaunchGame = onLaunchGame,
-                toVersionManageScreen = toVersionManageScreen,
-                toVersionSettingsScreen = toVersionSettingsScreen,
-            )
+            BackgroundCard(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .guideNode(
+                        key = GuideKeys.Main.Step.Account,
+                        holeShape = accShape,
+                        preferSide = GuideSide.Below
+                    ),
+                shape = accShape,
+                onClick = toAccountManageScreen,
+            ) {
+                AccountAvatarRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    avatarSize = 38.dp,
+                    placeholderSize = 34.dp,
+                    textSpacer = 0.dp,
+                )
+            }
+
+            val isRefreshing by VersionsManager.isRefreshing.collectAsStateWithLifecycle()
+            val version0 by VersionsManager.currentVersion.collectAsStateWithLifecycle()
+            val version = version0
+
+            Row(
+                modifier = Modifier
+                    .height(IntrinsicSize.Min)
+                    .fillMaxWidth()
+                    .guideNode(
+                        key = GuideKeys.Main.Step.VersionList,
+                        holeShape = bottomShape,
+                        preferSide = GuideSide.Above,
+                    )
+                    .alpha(
+                        if (LocalGuideStep.current == GuideKeys.Main.Step.VersionList) 0f else 1f
+                    ),
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                if (isRefreshing) {
+                    BackgroundCard(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = bottomShape,
+                    ) {
+                        LinearProgressIndicator(
+                            modifier = Modifier
+                                .padding(horizontal = 16.dp, vertical = 26.dp)
+                                .fillMaxWidth()
+                        )
+                    }
+                } else {
+                    // 版本图标
+                    version?.let {
+                        BackgroundCard(
+                            modifier = Modifier.fillMaxHeight(),
+                            shape = rememberSettingsCardShape(CardPosition.BottomStart),
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxHeight()
+                                    .clickable(onClick = toVersionSettingsScreen)
+                                    .padding(start = 12.dp, end = 8.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                CutoutBox(
+                                    modifier = Modifier.size(38.dp),
+                                    cutoutRadius = 20.dp,
+                                    overlayAlignment = Alignment.BottomEnd,
+                                    overlay = {
+                                        Icon(
+                                            modifier = Modifier.size(16.dp),
+                                            painter = painterResource(R.drawable.ic_settings_filled),
+                                            contentDescription = stringResource(R.string.versions_manage_settings)
+                                        )
+                                    }
+                                ) {
+                                    VersionIconImage(
+                                        modifier = Modifier.fillMaxSize(),
+                                        version = version,
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    BackgroundCard(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight(),
+                        shape = if (version == null) {
+                            bottomShape
+                        } else {
+                            rememberSettingsCardShape(CardPosition.BottomEnd)
+                        },
+                    ) {
+                        VersionsContent(
+                            modifier = Modifier.fillMaxWidth(),
+                            version = version,
+                            onLaunchGame = onLaunchGame,
+                            toVersionManageScreen = toVersionManageScreen,
+                        )
+                    }
+                }
+            }
         }
     }
 }
@@ -594,124 +704,29 @@ private fun ActionMenuTallerContent(
 @Composable
 private fun ActionMenu(
     isVisible: Boolean,
-    isTaller: Boolean,
     dockedSide: ActionMenuSide,
     onLaunchGame: (Version?) -> Unit,
-    swapTargetValue: Dp,
+    swapDirection: AnimatedDirection,
     pickUpScale: () -> Float,
     modifier: Modifier = Modifier,
     toAccountManageScreen: () -> Unit = {},
     toVersionManageScreen: () -> Unit = {},
     toVersionSettingsScreen: () -> Unit = {}
 ) {
-    val xOffset by swapAnimateDpAsState(
-        targetValue = swapTargetValue,
-        swapIn = isVisible,
-        isHorizontal = true
-    )
+    val ctx = rememberAnimatedContext(isVisible = isVisible)
 
-    val account by AccountsManager.currentAccountFlow.collectAsStateWithLifecycle()
-
-    val contentModifier = modifier.graphicsLayer {
-        val scale = pickUpScale()
-        scaleX = scale
-        scaleY = scale
-    }.offset { IntOffset(x = xOffset.roundToPx(), y = 0) }
-
-    if (isTaller) {
-        ActionMenuTallerContent(
-            modifier = contentModifier,
-            account = account,
-            dockedSide = dockedSide,
-            onLaunchGame = onLaunchGame,
-            toAccountManageScreen = toAccountManageScreen,
-            toVersionManageScreen = toVersionManageScreen,
-            toVersionSettingsScreen = toVersionSettingsScreen,
-        )
-    } else {
-        ActionMenuCardContent(
-            modifier = contentModifier,
-            account = account,
-            onLaunchGame = onLaunchGame,
-            toAccountManageScreen = toAccountManageScreen,
-            toVersionManageScreen = toVersionManageScreen,
-            toVersionSettingsScreen = toVersionSettingsScreen,
-        )
-    }
-}
-
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Composable
-private fun VersionManagerLayout(
-    isRefreshing: Boolean,
-    version: Version?,
-    swapToVersionManage: () -> Unit,
-    openListMenu: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Row(
+    ActionMenuContent(
         modifier = modifier
-            .actionMenuDragExclusion()
-            .clip(shape = MaterialTheme.shapes.large)
-            .combinedClickable(
-                role = Role.Button,
-                onClick = swapToVersionManage,
-                onLongClick = {
-                    if (version != null) openListMenu()
-                }
-            ).guideNode(
-                key = GuideKeys.Main.Step.VersionList,
-                preferSide = GuideSide.Above,
-            ).padding(PaddingValues(all = 8.dp))
-    ) {
-        if (isRefreshing) {
-            Box(modifier = Modifier.fillMaxWidth()) {
-                LoadingIndicator(
-                    modifier = Modifier
-                        .size(24.dp)
-                        .align(Alignment.Center)
-                )
+            .graphicsLayer {
+                val scale = pickUpScale()
+                scaleX = scale
+                scaleY = scale
             }
-        } else {
-            VersionIconImage(
-                version = version,
-                modifier = Modifier
-                    .size(28.dp)
-                    .align(Alignment.CenterVertically)
-            )
-            Spacer(modifier = Modifier.width(8.dp))
-
-            if (version == null) {
-                Text(
-                    modifier = Modifier
-                        .align(Alignment.CenterVertically)
-                        .basicMarquee(iterations = Int.MAX_VALUE),
-                    text = stringResource(R.string.versions_manage_no_versions),
-                    style = MaterialTheme.typography.labelMedium,
-                    maxLines = 1
-                )
-            } else {
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .align(Alignment.CenterVertically)
-                ) {
-                    Text(
-                        modifier = Modifier.basicMarquee(iterations = Int.MAX_VALUE),
-                        text = version.getVersionName(),
-                        style = MaterialTheme.typography.labelMedium,
-                        maxLines = 1
-                    )
-                    if (version.isValid()) {
-                        Text(
-                            modifier = Modifier.basicMarquee(iterations = Int.MAX_VALUE),
-                            text = version.getVersionSummary(),
-                            style = MaterialTheme.typography.labelSmall,
-                            maxLines = 1
-                        )
-                    }
-                }
-            }
-        }
-    }
+            .animated(ctx, from = swapDirection),
+        dockedSide = dockedSide,
+        onLaunchGame = onLaunchGame,
+        toAccountManageScreen = toAccountManageScreen,
+        toVersionManageScreen = toVersionManageScreen,
+        toVersionSettingsScreen = toVersionSettingsScreen,
+    )
 }

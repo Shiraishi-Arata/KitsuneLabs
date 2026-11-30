@@ -3,7 +3,7 @@ package com.arata.kitsunelabs.launcher.game.download.modpack.platform.modrinth
 import com.arata.kitsunelabs.launcher.R
 import com.arata.kitsunelabs.launcher.coroutine.Task
 import com.arata.kitsunelabs.launcher.game.addons.modloader.ModLoader
-import com.arata.kitsunelabs.launcher.game.download.assets.platform.mcim.mapMCIMMirrorUrls
+import com.arata.kitsunelabs.launcher.game.download.addon.platform.mcim.mapMCIMMirrorUrls
 import com.arata.kitsunelabs.launcher.game.download.modpack.install.ModFile
 import com.arata.kitsunelabs.launcher.game.download.modpack.install.ModPackInfo
 import com.arata.kitsunelabs.launcher.game.download.modpack.install.ModPackInfoTask

@@ -5,17 +5,18 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.content.res.Configuration
+import android.graphics.Bitmap
 import android.graphics.SurfaceTexture
+import android.hardware.display.DisplayManager
 import android.os.Build
 import android.os.Bundle
+import android.os.SystemClock
+import android.view.Display
 import android.view.InputDevice
 import android.view.KeyEvent
 import android.view.Surface
-import android.view.SurfaceHolder
-import android.view.SurfaceView
 import android.view.TextureView
 import android.view.TextureView.SurfaceTextureListener
-import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
 import android.widget.Toast
@@ -24,24 +25,46 @@ import androidx.activity.compose.setContent
 import androidx.activity.viewModels
 import androidx.annotation.Keep
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.window.PopupProperties
+import androidx.core.graphics.createBitmap
 import androidx.core.graphics.drawable.toDrawable
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModel
@@ -50,13 +73,13 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import com.jakewharton.processphoenix.ProcessPhoenix
 import com.arata.kitsunelabs.ui.inputmap.keycodes.LwjglGlfwKeycode
+import com.arata.kitsunelabs.launcher.BuildKeys
 import com.arata.kitsunelabs.launcher.R
 import com.arata.kitsunelabs.launcher.bridge.CURSOR_DISABLED
 import com.arata.kitsunelabs.launcher.bridge.FliteTts
 import com.arata.kitsunelabs.launcher.bridge.LoggerBridge
 import com.arata.kitsunelabs.launcher.bridge.ZLBridge
 import com.arata.kitsunelabs.launcher.bridge.ZLBridgeStates
-import com.arata.kitsunelabs.launcher.coroutine.DataBridge
 import com.arata.kitsunelabs.launcher.game.account.Account
 import com.arata.kitsunelabs.launcher.game.input.AWTCharSender
 import com.arata.kitsunelabs.launcher.game.input.CharacterSenderStrategy
@@ -76,17 +99,25 @@ import com.arata.kitsunelabs.launcher.game.plugin.PluginLoader
 import com.arata.kitsunelabs.launcher.game.renderer.Renderers
 import com.arata.kitsunelabs.launcher.game.sdl.SdlBridge
 import com.arata.kitsunelabs.launcher.game.version.installed.Version
-import com.arata.kitsunelabs.launcher.setting.AllSettings
+import com.arata.kitsunelabs.launcher.note_weaver.ui.NoteWeaverPanel
+import com.arata.kitsunelabs.launcher.setting.ControlSettings
+import com.arata.kitsunelabs.launcher.setting.GameUiSettings
+import com.arata.kitsunelabs.launcher.setting.MiscSettings
+import com.arata.kitsunelabs.launcher.setting.RendererSettings
 import com.arata.kitsunelabs.launcher.setting.enums.ResolutionRule
 import com.arata.kitsunelabs.launcher.terracotta.TerracottaVPNService
 import com.arata.kitsunelabs.launcher.ui.base.BaseAppCompatActivity
 import com.arata.kitsunelabs.launcher.ui.base.ObserveFullScreenSetting
 import com.arata.kitsunelabs.launcher.ui.components.rememberBoxSize
 import com.arata.kitsunelabs.launcher.ui.control.input.HidableInputLayout
+import com.arata.kitsunelabs.launcher.ui.control.input.InputMagnifier
+import com.arata.kitsunelabs.launcher.ui.control.input.InputMagnifierState
 import com.arata.kitsunelabs.launcher.ui.control.input.TextInputMode
+import com.arata.kitsunelabs.launcher.ui.screens.EmptyLoadingScreen
 import com.arata.kitsunelabs.launcher.ui.screens.game.elements.OpenFolderLayer
 import com.arata.kitsunelabs.launcher.ui.screens.game.elements.OpenFolderOperation
 import com.arata.kitsunelabs.launcher.ui.theme.KitsuneLabsTheme
+import com.arata.kitsunelabs.launcher.ui.theme.backgroundColor
 import com.arata.kitsunelabs.launcher.ui.toAndroidString
 import com.arata.kitsunelabs.launcher.utils.computeGameDisplayLayout
 import com.arata.kitsunelabs.launcher.utils.computeGameRenderSize
@@ -97,13 +128,19 @@ import com.arata.kitsunelabs.launcher.utils.rememberGameRenderSize
 import com.arata.kitsunelabs.launcher.viewmodel.ErrorViewModel
 import com.arata.kitsunelabs.launcher.viewmodel.EventViewModel
 import com.arata.kitsunelabs.launcher.viewmodel.GamepadViewModel
+import com.arata.kitsunelabs.launcher.viewmodel.NoteWeaverOperation
+import com.arata.kitsunelabs.launcher.viewmodel.NoteWeaverViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.libsdl.app.SDLActivity
 import org.libsdl.app.SDLSurface
@@ -112,6 +149,7 @@ import java.io.File
 import java.io.IOException
 import kotlin.time.Duration.Companion.milliseconds
 import android.graphics.Color as NativeColor
+import android.view.WindowInsets as AndroidWindowInsets
 
 
 private const val INTENT_RUN_GAME = "BUNDLE_RUN_GAME"
@@ -126,6 +164,17 @@ data class LaunchSession(
     val inputSender: CharacterSenderStrategy
 )
 
+/** 初始化状态操作流程 */
+sealed interface VMOperation {
+    /** 初始化数据中 */
+    data object Loading : VMOperation
+    /** 初始化完成，进入布局阶段 */
+    data class Layout(val session: LaunchSession) : VMOperation
+}
+
+/** 串行化进程内的重型初始化，覆盖 Activity 重建和多实例并发。 */
+private val vmInitializationMutex = Mutex()
+
 /**
  * 一些关键状态须在此存放
  */
@@ -137,8 +186,17 @@ class VMViewModel : ViewModel() {
      */
     var keyHandle = true
 
-    val screenSizeBridge = DataBridge<IntSize>()
-    var screenSize: IntSize = IntSize.Zero
+    private val _screenSize = MutableStateFlow(IntSize.Zero)
+    /** 屏幕大小 */
+    val screenSize = _screenSize.asStateFlow()
+
+    fun updateScreenSize(value: IntSize) {
+        _screenSize.value = value
+    }
+
+    suspend fun awaitValidScreenSize(): IntSize {
+        return screenSize.first { it.width > 0 && it.height > 0 }
+    }
 
     private val _onConfigurationChanged = MutableStateFlow(false)
     val onConfigurationChanged = _onConfigurationChanged.asStateFlow()
@@ -161,21 +219,26 @@ class VMViewModel : ViewModel() {
         }
     }
 
-    private var _session: LaunchSession? = null
-    val session: LaunchSession
-        get() = _session ?: error("LaunchSession not initialized")
+    private val _operation = MutableStateFlow<VMOperation>(VMOperation.Loading)
+    val operation = _operation.asStateFlow()
 
-    fun initSession(
+    val currentLayout: VMOperation.Layout?
+        get() = operation.value as? VMOperation.Layout
+
+    /**
+     * 在后台构建 Session
+     *
+     * 只有所有启动前置条件完成后，才能通过 [publishSession] 发布
+     */
+    suspend fun createSession(
         activity: VMActivity,
         bundle: Bundle,
         errorViewModel: ErrorViewModel,
         eventViewModel: EventViewModel,
         gamepadViewModel: GamepadViewModel,
         exitListener: (Int, Boolean) -> Unit,
-    ) {
-        if (_session != null) return
-
-        _session = when {
+    ): LaunchSession {
+        return when {
             bundle.getBoolean(INTENT_RUN_GAME) -> {
                 val config: LaunchConfig = bundle.getParcelableSafely(INTENT_GAME_CONFIG, LaunchConfig::class.java)
                     ?: throw IllegalStateException("No launch config has been set.")
@@ -185,9 +248,9 @@ class VMViewModel : ViewModel() {
                     config = config,
                     onExit = { code, isSignal ->
                         if (code == 0) {
-                            val finishedCount = AllSettings.finishedGame.getValue()
+                            val finishedCount = MiscSettings.finishedGame.getValue()
                             if (finishedCount < Int.MAX_VALUE)  {
-                                AllSettings.finishedGame.save(finishedCount + 1)
+                                MiscSettings.finishedGame.save(finishedCount + 1)
                             }
                         }
                         exitListener(code, isSignal)
@@ -198,6 +261,8 @@ class VMViewModel : ViewModel() {
                         }
                     }
                 )
+                // 初始化渲染器设置
+                launcher.initRendererConfig()
 
                 sender = LWJGLCharSender
 
@@ -251,10 +316,20 @@ class VMViewModel : ViewModel() {
         }
     }
 
+    /** 在主线程原子发布已完全初始化的 [LaunchSession] */
+    fun publishSession(session: LaunchSession): VMOperation.Layout {
+        currentLayout?.let { return it } // 已经初始化完成了，拒绝本次发布
+        return VMOperation.Layout(session).also { layout ->
+            _operation.value = layout
+        }
+    }
+
     /**
      * 当前输入法开启状态
      */
     var textInputMode by mutableStateOf(TextInputMode.DISABLE)
+
+    val inputMagnifierState = InputMagnifierState()
 
     fun disableInputMode() {
         if (textInputMode == TextInputMode.ENABLE) textInputMode = TextInputMode.DISABLE
@@ -299,11 +374,32 @@ class VMViewModel : ViewModel() {
             KeyEvent.KEYCODE_TAB -> sender.sendTab()
 
             else -> {
-                //输入法产生的字符类按键事件不能转发给游戏
                 val isSoftKeyboard = (keyEvent.flags and KeyEvent.FLAG_SOFT_KEYBOARD) != 0
-                if (!isSoftKeyboard) sender.sendOther(keyEvent)
+                val isTextInput = SDLActivity.isTextInputEvent(keyEvent)
+                when {
+                    shouldConsumeSdlTextInput(keyEvent) -> sender.sendChar(keyEvent.unicodeChar.toChar())
+                    !isSoftKeyboard && !isTextInput -> sender.sendOther(keyEvent)
+                }
             }
         }
+    }
+
+    /**
+     * SDL 渲染路径没有输入代理的文本回调，物理字符键需直接发送文本并消费按键事件
+     */
+    fun shouldConsumeSdlTextInput(keyEvent: KeyEvent): Boolean {
+        return SdlBridge.sdlEnabled && SdlBridge.isSdlRenderActive() &&
+                (keyEvent.flags and KeyEvent.FLAG_SOFT_KEYBOARD) == 0 &&
+                SDLActivity.isTextInputEvent(keyEvent)
+    }
+
+    /**
+     * IME 可能清除后续按键的 Meta 状态，Ctrl 本身必须直接同步到 SDL
+     */
+    fun shouldConsumeSdlModifierKey(keyEvent: KeyEvent): Boolean {
+        return SdlBridge.sdlEnabled && SdlBridge.isSdlRenderActive() &&
+                (keyEvent.keyCode == KeyEvent.KEYCODE_CTRL_LEFT ||
+                        keyEvent.keyCode == KeyEvent.KEYCODE_CTRL_RIGHT)
     }
 
     /**
@@ -321,8 +417,8 @@ class VMViewModel : ViewModel() {
     }
 }
 
-class VMActivity : BaseAppCompatActivity(), SurfaceTextureListener, SurfaceHolder.Callback {
-    override fun isIgnoreNotch(): Boolean = AllSettings.gameFullScreen.getValue()
+class VMActivity : BaseAppCompatActivity(), SurfaceTextureListener {
+    override fun isIgnoreNotch(): Boolean = RendererSettings.gameFullScreen.getValue()
 
     private val errorViewModel: ErrorViewModel by viewModels()
 
@@ -334,26 +430,50 @@ class VMActivity : BaseAppCompatActivity(), SurfaceTextureListener, SurfaceHolde
 
     private val vmViewModel: VMViewModel by viewModels()
 
+    private val noteWeaverViewModel: NoteWeaverViewModel by viewModels()
+
     /** View used to locate the layout hosting SDL's text input bridge. */
-    private var gameSurfaceView: View? = null
+    private var gameTextureView: TextureView? = null
 
-    private var applySizeToSurface: ((width: Int, height: Int) -> Unit)? = null
+    // 当前可用的 SurfaceTexture 及其代次，用于取消尚未执行的旧启动尝试
+    private var availableSurfaceTexture: SurfaceTexture? = null
+    private var surfaceGeneration = 0L
+    private var surfaceLaunchJob: Job? = null
 
-    private inline fun <T> withHandler(block: AbstractHandler.() -> T): T {
-        return vmViewModel.session.handler.block()
-    }
 
-    private inline fun <T> withLauncher(block: Launcher.() -> T): T {
-        return vmViewModel.session.launcher.block()
+    // Loading 期间仅记录窗口状态，CallbackBridge 就绪后再统一同步
+    private var nativeWindowFocused = 0
+    private var nativeWindowHovered = 0
+
+
+    private var magnifierBitmap: Bitmap? = null
+    private var magnifierFrame by mutableStateOf<ImageBitmap?>(null)
+    private var magnifierFrameVersion by mutableLongStateOf(0L)
+
+    private fun captureMagnifierFrame() {
+        if (!vmViewModel.inputMagnifierState.isVisible) return
+        val textureView = gameTextureView ?: return
+        val width = textureView.width
+        val height = textureView.height
+        if (!textureView.isAvailable || width <= 0 || height <= 0) return
+
+        val bitmap = magnifierBitmap
+            ?.takeIf { it.width == width && it.height == height }
+            ?: createBitmap(width, height).also {
+                magnifierBitmap = it
+                magnifierFrame = it.asImageBitmap()
+            }
+        val captured = runCatching {
+            textureView.getBitmap(bitmap)
+        }.getOrNull() ?: return
+
+        if (magnifierFrame == null) magnifierFrame = captured.asImageBitmap()
+        magnifierFrameVersion++
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        //加载渲染器
-        Renderers.init()
-        //加载插件
-        PluginLoader.loadAllPlugins(this, false)
-        refreshData()
+        noteWeaverViewModel.attach(this)
 
         //初始化物理鼠标连接检查器
         PhysicalMouseChecker.initChecker(this)
@@ -364,45 +484,16 @@ class VMActivity : BaseAppCompatActivity(), SurfaceTextureListener, SurfaceHolde
             startService(Intent(this, GameService::class.java))
         }
 
-        val bundle = intent.extras ?: throw IllegalStateException("Unknown VM launch state!")
-
-        vmViewModel.initSession(
-            activity = this,
-            bundle = bundle,
-            errorViewModel = errorViewModel,
-            eventViewModel = eventViewModel,
-            gamepadViewModel = gamepadViewModel,
-            exitListener = { exitCode: Int, isSignal: Boolean ->
-                stopAllService()
-                if (exitCode != 0) {
-                    val logPath = withLauncher {
-                        getLogFile().absolutePath
-                    }
-                    showExitMessage(this@VMActivity, exitCode, isSignal, logPath)
-                } else {
-                    //重启启动器
-                    ProcessPhoenix.triggerRebirth(this@VMActivity)
-                }
-            }
-        )
-
-        //设置画面渲染输出回调
-        CallbackBridge.setGraphicOutputListener {
-            withHandler { onGraphicOutput() }
-        }
-
         window?.apply {
             setBackgroundDrawable(NativeColor.BLACK.toDrawable())
-            if (AllSettings.sustainedPerformance.getValue()) {
+            if (RendererSettings.sustainedPerformance.getValue()) {
                 setSustainedPerformanceMode(true)
             }
             addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) // 防止系统息屏
         }
 
-        val logFile = withLauncher { getLogFile() }
-        logFile.parentFile?.mkdirs() // 换过一次日志文件路径，此处创建父目录是必要的
-        if (!logFile.exists() && !logFile.createNewFile()) throw IOException("Failed to create a new log file")
-        LoggerBridge.start(logFile.absolutePath)
+        getSystemService(DisplayManager::class.java)?.registerDisplayListener(displayListener, null)
+        applyMaxRefreshRatePolicy()
 
         //错误信息展示
         lifecycleScope.launch {
@@ -422,6 +513,9 @@ class VMActivity : BaseAppCompatActivity(), SurfaceTextureListener, SurfaceHolde
                 when (event) {
                     is EventViewModel.Event.Game.RefreshSize -> {
                         vmViewModel.onConfigurationChanged()
+                    }
+                    is EventViewModel.Event.Game.OpenNoteWeaver -> {
+                        noteWeaverViewModel.openPlayer()
                     }
                     is EventViewModel.Event.Game.SwitchIme -> {
                         vmViewModel.textInputMode = event.mode ?: vmViewModel.textInputMode.switch()
@@ -448,6 +542,8 @@ class VMActivity : BaseAppCompatActivity(), SurfaceTextureListener, SurfaceHolde
                     vmViewModel.disableInputMode()
                     return
                 }
+                // 真实游戏布局尚未挂载，不能发送或缓存无人接收的返回事件
+                if (vmViewModel.currentLayout == null) return
                 if (!vmViewModel.keyHandle) return
 
                 eventViewModel.sendEvent(EventViewModel.Event.Game.OnBack)
@@ -455,7 +551,7 @@ class VMActivity : BaseAppCompatActivity(), SurfaceTextureListener, SurfaceHolde
         })
 
         //关闭菜单之后，每次启动游戏都提醒，防止部分人误触了不知道怎么解决 >:(
-        if (!AllSettings.showMenuBall.getValue()) {
+        if (!GameUiSettings.showMenuBall.getValue()) {
             Toast.makeText(
                 this@VMActivity,
                 getString(R.string.game_menu_option_show_menu_hided),
@@ -465,11 +561,15 @@ class VMActivity : BaseAppCompatActivity(), SurfaceTextureListener, SurfaceHolde
 
         setContent {
             KitsuneLabsTheme {
-                ObserveFullScreenSetting(AllSettings.gameFullScreen.state)
-                Screen {
-                    withHandler {
-                        ComposableLayout(vmViewModel.textInputMode)
-                    }
+                ObserveFullScreenSetting(RendererSettings.gameFullScreen.state)
+                //游戏内菜单切换“请求最高刷新率”后自动重应用策略
+                LaunchedEffect(RendererSettings.requestMaxRefreshRate.state) {
+                    applyMaxRefreshRatePolicy()
+                }
+
+                val operation by vmViewModel.operation.collectAsStateWithLifecycle()
+                Screen(operation = operation) { layout ->
+                    layout.session.handler.ComposableLayout(vmViewModel.textInputMode)
 
                     if (vmViewModel.textInputMode == TextInputMode.ENABLE) {
                         //输入栏控制区域
@@ -505,47 +605,155 @@ class VMActivity : BaseAppCompatActivity(), SurfaceTextureListener, SurfaceHolde
                         lifecycleScope = lifecycleScope
                     )
                 }
+
+                NoteWeaverPanel(viewModel = noteWeaverViewModel)
+            }
+        }
+
+        startInitialization()
+    }
+
+    private fun startInitialization() {
+        vmViewModel.currentLayout?.let { layout ->
+            // 已有操作状态即表示初始化均已完成
+            // Activity 重建时只恢复当前实例的回调与 UI
+            configureSessionCallbacks(layout.session)
+            onSessionReady(layout)
+            return // 拒绝再次初始化
+        }
+
+        lifecycleScope.launch {
+            val (session, logFile) = withContext(Dispatchers.IO) {
+                val bundle = intent.extras ?: throw IllegalStateException("Unknown VM launch state!")
+                vmInitializationMutex.withLock {
+                    // 以下顺序存在依赖，不能并行或提前发布 Session
+                    // 加载渲染器
+                    Renderers.init()
+                    // 加载插件
+                    PluginLoader.loadAllPlugins(this@VMActivity, false)
+                    refreshData()
+
+                    val session = vmViewModel.createSession(
+                        activity = this@VMActivity,
+                        bundle = bundle,
+                        errorViewModel = errorViewModel,
+                        eventViewModel = eventViewModel,
+                        gamepadViewModel = gamepadViewModel,
+                        exitListener = ::onLauncherExit
+                    )
+
+                    val logFile = session.launcher.getLogFile()
+                    logFile.parentFile?.mkdirs() // 换过一次日志文件路径，此处创建父目录是必要的
+                    if (!logFile.exists() && !logFile.createNewFile()) {
+                        throw IOException("Failed to create a new log file")
+                    }
+
+                    // 首次触碰 CallbackBridge 会加载 native 库并创建手柄缓冲区，须在后台完成
+                    configureSessionCallbacks(session)
+                    session to logFile
+                }
+            }
+
+            ensureActive()
+
+            // LoggerBridge 的初始化必须保持在主线程
+            withContext(Dispatchers.Main) {
+                LoggerBridge.start(logFile.absolutePath)
+            }
+
+            val layout = vmViewModel.publishSession(session)
+            onSessionReady(layout)
+        }
+    }
+
+    private fun configureSessionCallbacks(session: LaunchSession) {
+        CallbackBridge.setGraphicOutputListener {
+            session.handler.onGraphicOutput()
+        }
+        CallbackBridge.setDirectGamepadEnableHandler {
+            lifecycleScope.launch(Dispatchers.Main) {
+                LoggerBridge.append("${BuildKeys.LAUNCHER_IDENTIFIER}: Direct gamepad handler enabled")
             }
         }
     }
 
+    private fun onSessionReady(layout: VMOperation.Layout) {
+        refreshTaskDescription()
+        applyNativeWindowState()
+        //首次 onResume 可能发生在 Loading 期间，此时需要补齐 Handler 的恢复回调
+        if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
+            layout.session.handler.onResume()
+        }
+        tryStartGame()
+    }
+
+    private fun applyNativeWindowState() {
+        if (vmViewModel.currentLayout == null) return
+        CallbackBridge.nativeSetWindowAttrib(LwjglGlfwKeycode.GLFW_FOCUSED, nativeWindowFocused)
+        CallbackBridge.nativeSetWindowAttrib(LwjglGlfwKeycode.GLFW_HOVERED, nativeWindowHovered)
+    }
+
+    private fun onLauncherExit(exitCode: Int, isSignal: Boolean) {
+        stopAllService()
+        if (exitCode != 0) {
+            val session = vmViewModel.currentLayout?.session
+                ?: error("LaunchSession not initialized")
+            showExitMessage(
+                this@VMActivity,
+                exitCode,
+                isSignal,
+                session.launcher.getLogFile().absolutePath
+            )
+        } else {
+            //重启启动器
+            ProcessPhoenix.triggerRebirth(this@VMActivity)
+        }
+    }
+
     override fun getTaskDescriptionTitle(): String? {
-        return runCatching {
-            vmViewModel.session.activityTitle
-        }.getOrNull()
+        return vmViewModel.currentLayout?.session?.activityTitle
     }
 
     override fun onResume() {
         super.onResume()
-        withHandler { onResume() }
-        CallbackBridge.nativeSetWindowAttrib(LwjglGlfwKeycode.GLFW_FOCUSED, 1)
-        CallbackBridge.nativeSetWindowAttrib(LwjglGlfwKeycode.GLFW_HOVERED, 1)
+        nativeWindowFocused = 1
+        nativeWindowHovered = 1
+        vmViewModel.currentLayout?.session?.handler?.onResume()
+        applyNativeWindowState()
+        tryStartGame()
     }
 
     override fun onPause() {
         super.onPause()
-        withHandler { onPause() }
-        CallbackBridge.resetInputState()
-        CallbackBridge.nativeSetWindowAttrib(LwjglGlfwKeycode.GLFW_FOCUSED, 0)
-        CallbackBridge.nativeSetWindowAttrib(LwjglGlfwKeycode.GLFW_HOVERED, 0)
+        cancelPendingSurfaceLaunch()
+        nativeWindowFocused = 0
+        nativeWindowHovered = 0
+        vmViewModel.currentLayout?.session?.handler?.onPause()
+        if (vmViewModel.currentLayout != null) {
+            CallbackBridge.resetInputState()
+        }
+        applyNativeWindowState()
     }
 
     override fun onStart() {
         super.onStart()
-        CallbackBridge.nativeSetWindowAttrib(LwjglGlfwKeycode.GLFW_HOVERED, 1)
+        nativeWindowHovered = 1
+        applyNativeWindowState()
     }
 
     override fun onStop() {
         super.onStop()
-        CallbackBridge.nativeSetWindowAttrib(LwjglGlfwKeycode.GLFW_HOVERED, 0)
+        nativeWindowHovered = 0
+        applyNativeWindowState()
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
-        if (!hasFocus) {
+        nativeWindowFocused = if (hasFocus) 1 else 0
+        if (!hasFocus && vmViewModel.currentLayout != null) {
             CallbackBridge.resetInputState()
         }
-        CallbackBridge.nativeSetWindowAttrib(LwjglGlfwKeycode.GLFW_FOCUSED, if (hasFocus) 1 else 0)
+        applyNativeWindowState()
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {
@@ -564,7 +772,7 @@ class VMActivity : BaseAppCompatActivity(), SurfaceTextureListener, SurfaceHolde
     override fun onPostResume() {
         super.onPostResume()
         if (vmViewModel.isRunning) {
-            requestRefreshWindowSize(screenSize = vmViewModel.screenSize)
+            requestRefreshWindowSize(screenSize = vmViewModel.screenSize.value)
         }
     }
 
@@ -573,7 +781,60 @@ class VMActivity : BaseAppCompatActivity(), SurfaceTextureListener, SurfaceHolde
      * 自定义分辨率下游戏 Surface 不再铺满全屏，其视图尺寸不能作为参照，此时优先使用全屏布局尺寸
      */
     private fun referenceScreenSize(fallback: IntSize): IntSize {
-        return vmViewModel.screenSize.takeIf { it.width > 0 && it.height > 0 } ?: fallback
+        return vmViewModel.screenSize.value.takeIf { it.width > 0 && it.height > 0 } ?: fallback
+    }
+
+    private fun cancelPendingSurfaceLaunch() {
+        if (vmViewModel.isRunning) return
+        surfaceLaunchJob?.cancel()
+        surfaceLaunchJob = null
+    }
+
+    /**
+     * 汇合 Session、Surface、首次有效尺寸和前台状态，确保首次启动只执行一次。
+     */
+    private fun tryStartGame() {
+        if (vmViewModel.isRunning || surfaceLaunchJob?.isActive == true) return
+        val layout = vmViewModel.currentLayout ?: return
+        if (!lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) return
+        val surfaceTexture = availableSurfaceTexture ?: return
+        val generation = surfaceGeneration
+
+        surfaceLaunchJob = lifecycleScope.launch {
+            // 开始启动前获取到有效的屏幕大小
+            val screenSize = vmViewModel.awaitValidScreenSize()
+            if (!canStartGame(layout, surfaceTexture, generation)) return@launch
+
+            val currentSize = refreshWindowSize(
+                screenSize = screenSize,
+                handler = layout.session.handler
+            )
+            if (!canStartGame(layout, surfaceTexture, generation)) return@launch
+
+            // 在确认仍满足条件后，将启动视为已开始
+            // 后续 Surface 重建走复用路径
+            vmViewModel.isRunning = true
+            val surface = Surface(surfaceTexture)
+            lifecycleScope.launch(Dispatchers.Default) {
+                layout.session.handler.execute(
+                    surface = surface,
+                    screenSize = currentSize,
+                    scope = lifecycleScope
+                )
+            }
+        }
+    }
+
+    private fun canStartGame(
+        layout: VMOperation.Layout,
+        surfaceTexture: SurfaceTexture,
+        generation: Long
+    ): Boolean {
+        return !vmViewModel.isRunning &&
+                vmViewModel.currentLayout === layout &&
+                availableSurfaceTexture === surfaceTexture &&
+                surfaceGeneration == generation &&
+                lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
     }
 
     private var lastWindowSize: IntSize? = null
@@ -584,33 +845,36 @@ class VMActivity : BaseAppCompatActivity(), SurfaceTextureListener, SurfaceHolde
      */
     private fun requestRefreshWindowSize(screenSize: IntSize) {
         if (screenSize.width <= 0 || screenSize.height <= 0) return
+        if (!vmViewModel.isRunning || vmViewModel.currentLayout == null) return
+
         pendingRefreshSize = screenSize
         refreshSizeJob?.cancel()
         refreshSizeJob = lifecycleScope.launch {
             delay(50L.milliseconds)
             val size = pendingRefreshSize ?: return@launch
+            val layout = vmViewModel.currentLayout ?: return@launch
             pendingRefreshSize = null
-            withContext(Dispatchers.Main) {
-                refreshWindowSize(screenSize = size)
-            }
+            refreshWindowSize(
+                screenSize = size,
+                handler = layout.session.handler
+            )
         }
     }
 
-    private fun refreshWindowSize(
-        screenSize: IntSize
-    ): IntSize {
-        val newSize = withHandler {
-            when (type) {
-                HandlerType.GAME -> computeGameRenderSize(screenSize)
-                HandlerType.JVM -> IntSize(
-                    getDisplayFriendlyRes(screenSize.width, 0.8f),
-                    getDisplayFriendlyRes(screenSize.height, 0.8f)
-                )
-            }
+    private suspend fun refreshWindowSize(
+        screenSize: IntSize,
+        handler: AbstractHandler,
+    ): IntSize = withContext(Dispatchers.Main) {
+        val newSize = when (handler.type) {
+            HandlerType.GAME -> computeGameRenderSize(screenSize)
+            HandlerType.JVM -> IntSize(
+                getDisplayFriendlyRes(screenSize.width, 0.8f),
+                getDisplayFriendlyRes(screenSize.height, 0.8f)
+            )
         }
         lastWindowSize = newSize
 
-        applySizeToSurface?.invoke(newSize.width, newSize.height)
+        gameTextureView?.surfaceTexture?.setDefaultBufferSize(newSize.width, newSize.height)
         ZLBridgeStates.onWindowChange()
         CallbackBridge.sendUpdateWindowSize(newSize.width, newSize.height)
         if (SdlBridge.sdlEnabled) {
@@ -620,12 +884,16 @@ class VMActivity : BaseAppCompatActivity(), SurfaceTextureListener, SurfaceHolde
             }
         }
 
-        return newSize
+        newSize
     }
 
     override fun onDestroy() {
+        cancelPendingSurfaceLaunch()
+        availableSurfaceTexture = null
+        surfaceGeneration++
+        getSystemService(DisplayManager::class.java)?.unregisterDisplayListener(displayListener)
         stopAllService()
-        withHandler { onDestroy() }
+        vmViewModel.currentLayout?.session?.handler?.onDestroy()
         SdlBridge.reset()
         FliteTts.shutdown()
         super.onDestroy()
@@ -641,11 +909,14 @@ class VMActivity : BaseAppCompatActivity(), SurfaceTextureListener, SurfaceHolde
 
     @SuppressLint("RestrictedApi")
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
-        if (!vmViewModel.keyHandle) return super.dispatchKeyEvent(event)
+        val layout = vmViewModel.currentLayout ?: return super.dispatchKeyEvent(event)
+        if (noteWeaverViewModel.operation != NoteWeaverOperation.None || !vmViewModel.keyHandle) {
+            return super.dispatchKeyEvent(event)
+        }
 
         val isPressed = event.action == KeyEvent.ACTION_DOWN
 
-        val code = AllSettings.physicalKeyImeCode.state
+        val code = ControlSettings.physicalKeyImeCode.flow.value
         if (isPressed && code != null && event.keyCode == code) {
             //用户按下了绑定呼出输入法的按键
             //开启或关闭输入法
@@ -653,12 +924,19 @@ class VMActivity : BaseAppCompatActivity(), SurfaceTextureListener, SurfaceHolde
             return true
         }
         if (vmViewModel.textInputMode == TextInputMode.ENABLE) {
+            if (vmViewModel.shouldConsumeSdlModifierKey(event)) {
+                vmViewModel.handleSpecialKey(event)
+                return true
+            }
             if (isPressed && !vmViewModel.keyCanHandle(event)) {
                 return super.dispatchKeyEvent(event)
             }
 
             if (isPressed) {
                 vmViewModel.handleSpecialKey(event)
+            }
+            if (vmViewModel.shouldConsumeSdlTextInput(event)) {
+                return true
             }
 
             if (event.keyCode == KeyEvent.KEYCODE_TAB) {
@@ -677,15 +955,13 @@ class VMActivity : BaseAppCompatActivity(), SurfaceTextureListener, SurfaceHolde
                 if (event.keyCode == KeyEvent.KEYCODE_BACK) {
                     //一些系统会将鼠标右键当成KEYCODE_BACK来处理，需要在这里进行拦截
                     //然后发送真实的鼠标右键
-                    withHandler { sendMouseRight(isPressed) }
+                    layout.session.handler.sendMouseRight(isPressed)
                     return false
                 }
             }
         }
-        withHandler {
-            if (shouldIgnoreKeyEvent(event)) {
-                return super.dispatchKeyEvent(event)
-            }
+        if (layout.session.handler.shouldIgnoreKeyEvent(event)) {
+            return super.dispatchKeyEvent(event)
         }
         return true
     }
@@ -704,54 +980,103 @@ class VMActivity : BaseAppCompatActivity(), SurfaceTextureListener, SurfaceHolde
     )
 
     /**
-     * 请求系统将屏幕切换到设备支持的最高刷新率，避免游戏帧率被系统限制在自选的较低刷新档位
-     *
-     * 参考 MinecraftGLSurface（https://github.com/AngelAuraMC/Amethyst-Android/blob/v3_openjdk/app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/MinecraftGLSurface.java）
+     * 已请求的目标刷新率，0 表示未请求
+     * DisplayListener 据此判断当前刷新率是否低于请求档位
      */
-    private fun voteMaxDisplayRefreshRate(surface: Surface) {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
-        val maxRefreshRate = maxOf(120f, *display.mode.alternativeRefreshRates)
-        surface.setFrameRate(
-            maxRefreshRate,
-            Surface.FRAME_RATE_COMPATIBILITY_DEFAULT,
-            Surface.CHANGE_FRAME_RATE_ONLY_IF_SEAMLESS
-        )
+    private var requestedRefreshRate = 0f
+
+    /** 显示模式变化且当前刷新率低于请求档位时重新选档（如切换分辨率后，同分辨率的最高档位变了） */
+    private val displayListener = object : DisplayManager.DisplayListener {
+        private var lastRequestAt = 0L
+
+        override fun onDisplayAdded(displayId: Int) {}
+
+        override fun onDisplayRemoved(displayId: Int) {}
+
+        override fun onDisplayChanged(displayId: Int) {
+            if (SystemClock.uptimeMillis() - lastRequestAt < 1000L) return // 1 秒冷却防御部分 ROM 频繁回调
+            val display = currentDisplay() ?: return
+            if (
+                display.displayId != displayId ||
+                requestedRefreshRate <= 0f ||
+                display.mode.refreshRate >= requestedRefreshRate - 0.1f
+            ) return
+            lastRequestAt = SystemClock.uptimeMillis()
+            applyMaxRefreshRatePolicy()
+        }
+    }
+
+    /** 应用“请求最高刷新率”策略 */
+    fun applyMaxRefreshRatePolicy() {
+        val display = currentDisplay() ?: return
+        if (!RendererSettings.requestMaxRefreshRate.getValue()) {
+            requestedRefreshRate = 0f
+            setPreferredDisplayModeId(0)
+            return
+        }
+        val best = maxRefreshRateMode(display)
+        requestedRefreshRate = best.refreshRate
+        setPreferredDisplayModeId(best.modeId)
+    }
+
+    /** 当前关联的 Display；API 30 前走已废弃的 getDefaultDisplay */
+    private fun currentDisplay(): Display? {
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) display
+        else @Suppress("DEPRECATION") windowManager.defaultDisplay
+    }
+
+    /** 在与当前模式同分辨率的档位中取最高刷新率档（只比同分辨率，避免选到低分辨率高刷档） */
+    private fun maxRefreshRateMode(display: Display): Display.Mode {
+        val current = display.mode
+        return display.supportedModes.fold(current) { best, mode ->
+            if (mode.physicalWidth == current.physicalWidth &&
+                mode.physicalHeight == current.physicalHeight &&
+                mode.refreshRate > best.refreshRate
+            ) mode else best
+        }
+    }
+
+    /** modeId 传 0 表示清除窗口的显示模式偏好 */
+    private fun setPreferredDisplayModeId(modeId: Int) {
+        val attributes = window.attributes
+        if (attributes.preferredDisplayModeId == modeId) return
+        attributes.preferredDisplayModeId = modeId
+        window.attributes = attributes
     }
 
     override fun onSurfaceTextureAvailable(surface: SurfaceTexture, width: Int, height: Int) {
+        surfaceGeneration++
+        availableSurfaceTexture = surface
+
         val nativeSurface = Surface(surface)
-        voteMaxDisplayRefreshRate(nativeSurface)
-        SdlBridge.prepareSurface(this, nativeSurface, gameSurfaceView?.parent as? ViewGroup, surface)
-        //游戏请求 GLFW direct gamepad 时的通知接收方
-        CallbackBridge.setDirectGamepadEnableHandler {
-            LoggerBridge.append("KitsuneLabs: Direct gamepad handler enabled")
-        }
+        SdlBridge.prepareSurface(this, nativeSurface, gameTextureView?.parent as? ViewGroup, surface)
+
+        val layout = vmViewModel.currentLayout
         if (vmViewModel.isRunning) {
+            val runningLayout = layout ?: error("Running game without a launch session")
             ZLBridge.setupBridgeWindow(nativeSurface)
+            // surface 重建后新 SurfaceTexture 的渲染 buffer 回落视图尺寸，须重新恢复渲染状态；
+            // 复用分支若不重置销毁标记，后续尺寸回调会被持续阻塞，错位状态将无法自愈
+            runningLayout.session.handler.mIsSurfaceDestroyed = false
+            requestRefreshWindowSize(screenSize = referenceScreenSize(fallback = IntSize(width, height)))
             return
         }
-        vmViewModel.isRunning = true
 
-        withHandler { mIsSurfaceDestroyed = false }
-        lifecycleScope.launch(Dispatchers.Default) {
-            val screenSize = vmViewModel.screenSizeBridge.awaitData()
-            val currentSize = refreshWindowSize(screenSize = screenSize)
-            withHandler {
-                execute(
-                    surface = Surface(surface),
-                    screenSize = currentSize,
-                    scope = lifecycleScope
-                )
-            }
-        }
+        layout?.session?.handler?.mIsSurfaceDestroyed = false
+        tryStartGame()
     }
 
     override fun onSurfaceTextureSizeChanged(surface: SurfaceTexture, width: Int, height: Int) {
-        if (withHandler { mIsSurfaceDestroyed }) return
+        val handler = vmViewModel.currentLayout?.session?.handler ?: return
+        if (handler.mIsSurfaceDestroyed || !vmViewModel.isRunning) return
         requestRefreshWindowSize(screenSize = referenceScreenSize(fallback = IntSize(width, height)))
     }
 
     override fun onSurfaceTextureDestroyed(surface: SurfaceTexture): Boolean {
+        surfaceGeneration++
+        if (availableSurfaceTexture === surface) availableSurfaceTexture = null
+        cancelPendingSurfaceLaunch()
+
         val nativeSurface = SDLSurface.getNativeSurface()
         if (SdlBridge.beginSurfaceDestroy(surface, nativeSurface)) {
             if (SdlBridge.sdlEnabled) {
@@ -759,62 +1084,22 @@ class VMActivity : BaseAppCompatActivity(), SurfaceTextureListener, SurfaceHolde
             }
             SdlBridge.unregisterSurface(nativeSurface)
         }
-        withHandler { mIsSurfaceDestroyed = true }
+        vmViewModel.currentLayout?.session?.handler?.mIsSurfaceDestroyed = true
         return true
     }
 
     override fun onSurfaceTextureUpdated(surface: SurfaceTexture) {
-    }
-
-    override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
-        if (withHandler { mIsSurfaceDestroyed }) return
-        val viewWidth = gameSurfaceView?.width ?: 0
-        val viewHeight = gameSurfaceView?.height ?: 0
-        if (viewWidth <= 0 || viewHeight <= 0) return
-        requestRefreshWindowSize(screenSize = referenceScreenSize(fallback = IntSize(viewWidth, viewHeight)))
-    }
-
-    override fun surfaceCreated(holder: SurfaceHolder) {
-        val surface = holder.surface
-        voteMaxDisplayRefreshRate(surface)
-        SdlBridge.prepareSurface(this, surface, gameSurfaceView?.parent as? ViewGroup, holder)
-        if (vmViewModel.isRunning) {
-            ZLBridge.setupBridgeWindow(surface)
-            return
-        }
-        vmViewModel.isRunning = true
-
-        withHandler { mIsSurfaceDestroyed = false }
-        lifecycleScope.launch(Dispatchers.Default) {
-            val screenSize = vmViewModel.screenSizeBridge.awaitData()
-            val currentSize = refreshWindowSize(screenSize = screenSize)
-            withHandler {
-                execute(
-                    surface = surface,
-                    screenSize = currentSize,
-                    scope = lifecycleScope
-                )
-            }
-        }
-    }
-
-    override fun surfaceDestroyed(holder: SurfaceHolder) {
-        val nativeSurface = holder.surface
-        if (SdlBridge.beginSurfaceDestroy(holder, nativeSurface)) {
-            if (SdlBridge.sdlEnabled) {
-                SDLActivity.getSDLSurface()?.surfaceDestroyed(holder)
-            }
-            SdlBridge.unregisterSurface(nativeSurface)
-        }
-        withHandler { mIsSurfaceDestroyed = true }
+        captureMagnifierFrame()
     }
 
     @Composable
     private fun Screen(
-        content: @Composable () -> Unit = {}
+        operation: VMOperation,
+        content: @Composable (VMOperation.Layout) -> Unit
     ) {
         val imeInsets = WindowInsets.ime
-        val inputArea by withHandler { inputArea }.collectAsStateWithLifecycle()
+        val layout = operation as? VMOperation.Layout
+        val inputArea = layout?.session?.handler?.inputArea?.collectAsStateWithLifecycle()?.value
         val density = LocalDensity.current
 
         BoxWithConstraints(
@@ -826,8 +1111,7 @@ class VMActivity : BaseAppCompatActivity(), SurfaceTextureListener, SurfaceHolde
 
             val changed by vmViewModel.onConfigurationChanged.collectAsStateWithLifecycle()
             LaunchedEffect(screenSize, changed) {
-                vmViewModel.screenSize = screenSize
-                vmViewModel.screenSizeBridge.provideData(screenSize)
+                vmViewModel.updateScreenSize(screenSize)
                 if (changed) {
                     requestRefreshWindowSize(screenSize = screenSize)
                     vmViewModel.onConfigurationChanged(false)
@@ -835,8 +1119,8 @@ class VMActivity : BaseAppCompatActivity(), SurfaceTextureListener, SurfaceHolde
             }
 
             //游戏模式下使用自定义分辨率时，游戏画面等比缩放居中显示（黑边）
-            val letterboxed = withHandler { type } == HandlerType.GAME &&
-                    AllSettings.resolutionRule.state == ResolutionRule.CUSTOM
+            val letterboxed = layout?.session?.handler?.type == HandlerType.GAME &&
+                    RendererSettings.resolutionRule.state == ResolutionRule.CUSTOM
             val renderSize = rememberGameRenderSize(screenSize)
             val displaySize = if (letterboxed) computeGameDisplayLayout(screenSize, renderSize).displaySize else screenSize
 
@@ -859,43 +1143,130 @@ class VMActivity : BaseAppCompatActivity(), SurfaceTextureListener, SurfaceHolde
                         IntOffset(0, -bottomPadding)
                     },
                 factory = { context ->
-                    val view = if (AllSettings.useSurfaceView.getValue()) {
-                        //使用 SurfaceView 渲染
-                        SurfaceView(context).apply {
-                            holder.addCallback(this@VMActivity)
-                            // SDL 模式需要父 ViewGroup（输入法 EditText 附加用）
-                            gameSurfaceView = this
-                        }.also { surface ->
-                            applySizeToSurface = { width, height ->
-                                surface.holder.setFixedSize(width, height)
+                    TextureView(context).apply {
+                        isOpaque = true
+                        alpha = 1.0f
+                        surfaceTextureListener = this@VMActivity
+                        setOnApplyWindowInsetsListener { v, insets ->
+                            if (SdlBridge.sdlEnabled && Build.VERSION.SDK_INT >= 30) {
+                                SDLActivity.notifyImeVisibilityChanged(
+                                    insets.isVisible(AndroidWindowInsets.Type.ime())
+                                )
                             }
+                            v.onApplyWindowInsets(insets)
                         }
-                    } else {
-                        TextureView(context).apply {
-                            isOpaque = true
-                            alpha = 1.0f
-
-                            surfaceTextureListener = this@VMActivity
-                        }.also { texture ->
-                            gameSurfaceView = texture
-                            applySizeToSurface = { width, height ->
-                                texture.surfaceTexture?.setDefaultBufferSize(width, height)
-                            }
-                        }
+                    }.also { texture ->
+                        gameTextureView = texture
                     }
-                    view.setOnApplyWindowInsetsListener { v, insets ->
-                        if (SdlBridge.sdlEnabled && android.os.Build.VERSION.SDK_INT >= 30) {
-                            SDLActivity.notifyImeVisibilityChanged(
-                                insets.isVisible(android.view.WindowInsets.Type.ime())
-                            )
-                        }
-                        v.onApplyWindowInsets(insets)
-                    }
-                    view
                 }
             )
 
-            content()
+            when (operation) {
+                VMOperation.Loading -> {
+                    EmptyLoadingScreen(
+                        modifier = Modifier.background(backgroundColor())
+                    )
+                }
+                is VMOperation.Layout -> {
+                    content(operation)
+                }
+            }
+
+            InputMagnifier(
+                inputEnabled = vmViewModel.textInputMode == TextInputMode.ENABLE,
+                state = vmViewModel.inputMagnifierState,
+                frame = { magnifierFrame },
+                frameVersion = { magnifierFrameVersion },
+                floatingContent = {
+                    InputMagnifierContent(
+                        modifier = Modifier
+                            .padding(all = 8.dp)
+                            .align(Alignment.TopEnd),
+                        onClose = { vmViewModel.inputMagnifierState.close() }
+                    )
+                }
+            )
+            LaunchedEffect(vmViewModel.inputMagnifierState.isVisible) {
+                if (vmViewModel.inputMagnifierState.isVisible) captureMagnifierFrame()
+            }
+        }
+    }
+}
+
+@Composable
+private fun InputMagnifierContent(
+    onClose: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var menuExpanded by remember { mutableStateOf(false) }
+
+    Surface(
+        modifier = modifier,
+        shape = MaterialTheme.shapes.medium,
+        color = Color.Black.copy(alpha = 0.65f),
+        contentColor = Color.White
+    ) {
+        Row {
+            Box {
+                IconButton(
+                    modifier = Modifier
+                        .size(40.dp)
+                        .focusProperties { canFocus = false },
+                    onClick = { menuExpanded = true }
+                ) {
+                    Icon(
+                        modifier = Modifier.size(18.dp),
+                        painter = painterResource(R.drawable.ic_more_vert),
+                        contentDescription = stringResource(R.string.generic_more)
+                    )
+                }
+                DropdownMenu(
+                    expanded = menuExpanded,
+                    onDismissRequest = { menuExpanded = false },
+                    shape = MaterialTheme.shapes.large,
+                    properties = PopupProperties(focusable = false)
+                ) {
+                    DropdownMenuItem(
+                        modifier = Modifier.focusProperties { canFocus = false },
+                        text = {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.game_menu_option_ime_magnifier_auto_show)
+                                )
+                                Checkbox(
+                                    modifier = Modifier.focusProperties { canFocus = false },
+                                    checked = ControlSettings.imeMagnifierAutoShow.state,
+                                    onCheckedChange = {
+                                        ControlSettings.imeMagnifierAutoShow.save(
+                                            !ControlSettings.imeMagnifierAutoShow.flow.value
+                                        )
+                                    }
+                                )
+                            }
+                        },
+                        onClick = {
+                            ControlSettings.imeMagnifierAutoShow.save(
+                                !ControlSettings.imeMagnifierAutoShow.flow.value
+                            )
+                        }
+                    )
+                }
+            }
+            IconButton(
+                modifier = Modifier
+                    .size(40.dp)
+                    .focusProperties { canFocus = false },
+                onClick = onClose,
+            ) {
+                Icon(
+                    modifier = Modifier.size(18.dp),
+                    painter = painterResource(R.drawable.ic_close),
+                    contentDescription = stringResource(R.string.generic_close)
+                )
+            }
         }
     }
 }

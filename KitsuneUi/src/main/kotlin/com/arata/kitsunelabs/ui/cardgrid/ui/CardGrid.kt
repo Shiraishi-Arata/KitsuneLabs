@@ -15,17 +15,14 @@ import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -72,17 +69,10 @@ private const val GhostAlpha = 0.5f
 /** 空槽描边的不透明度 */
 private const val SlotStrokeAlpha = 0.5f
 
-/** 调整态工具条的高度 */
-private val ToolbarHeight = 40.dp
-/** 工具条与卡片边缘的间隙 */
-private val ToolbarGap = 8.dp
-
 /**
  * 卡片网格容器
  * @param cardBackground 卡片内容的背景装饰，在卡片表面内部应用
- * @param adjustingBar 工具条 UI 组件
  */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun CardGrid(
     state: CardGridState,
@@ -90,7 +80,6 @@ fun CardGrid(
     containerColor: Color = MaterialTheme.colorScheme.surfaceBright,
     contentColor: Color = MaterialTheme.colorScheme.onSurface,
     cardBackground: (@Composable (Modifier) -> Modifier)? = null,
-    adjustingBar: (@Composable (Modifier, GridCard) -> Unit)? = null,
 ) {
     val hostDirection = LocalLayoutDirection.current
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
@@ -100,13 +89,11 @@ fun CardGrid(
             containerColor = containerColor,
             contentColor = contentColor,
             cardBackground = cardBackground,
-            adjustingBar = adjustingBar,
             contentDirection = hostDirection
         )
     }
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun CardGridCanvas(
     state: CardGridState,
@@ -114,7 +101,6 @@ private fun CardGridCanvas(
     containerColor: Color,
     contentColor: Color,
     cardBackground: (@Composable (Modifier) -> Modifier)?,
-    adjustingBar: (@Composable (Modifier, GridCard) -> Unit)?,
     contentDirection: LayoutDirection
 ) {
     val density = LocalDensity.current
@@ -236,7 +222,6 @@ private fun CardGridCanvas(
                     containerColor = containerColor,
                     contentColor = contentColor,
                     cardBackground = cardBackground,
-                    adjustingBar = adjustingBar,
                     contentDirection = contentDirection
                 )
             }
@@ -244,7 +229,6 @@ private fun CardGridCanvas(
     }
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun CardSlot(
     state: CardGridState,
@@ -252,7 +236,6 @@ private fun CardSlot(
     containerColor: Color,
     contentColor: Color,
     cardBackground: (@Composable (Modifier) -> Modifier)?,
-    adjustingBar: (@Composable (Modifier, GridCard) -> Unit)?,
     contentDirection: LayoutDirection
 ) {
     val rectProvider: () -> Rect = { state.renderRectOf(card) }
@@ -283,33 +266,6 @@ private fun CardSlot(
             CompositionLocalProvider(LocalLayoutDirection provides contentDirection) {
                 card.type.content(state.cardStateOf(card), card.id)
             }
-        }
-
-        if (adjusting && adjustingBar != null) {
-            val density = LocalDensity.current
-            val barExtentPx = with(density) { (ToolbarHeight + ToolbarGap).toPx() }
-            val cardTopInViewport = state.areaOffsetInRoot.y +
-                state.rectFor(state.effectiveLayout(card)).top - state.viewportTopPx
-            val placeAbove = cardTopInViewport >= barExtentPx
-            val barOffset by animateDpAsState(
-                targetValue = if (placeAbove) {
-                    -(ToolbarHeight + ToolbarGap)
-                } else {
-                    with(density) { rectProvider().height.toDp() } + ToolbarGap
-                },
-                animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
-                label = "cardToolbarOffset"
-            )
-
-            adjustingBar(
-                Modifier
-                    .align(Alignment.TopCenter)
-                    .offset(y = barOffset)
-                    .height(ToolbarHeight)
-                    .zIndex(1f)
-                    .gestureGuard(),
-                card
-            )
         }
     }
 }
@@ -353,22 +309,6 @@ private fun CardSurface(
             modifier = cardBackground?.invoke(Modifier) ?: Modifier,
             content = content
         )
-    }
-}
-
-/**
- * 消费落在自身范围内的全部指针事件：
- * 子节点先行处理，未被消费的事件在此标记为已消费，
- * 使手势在向上冒泡途中止于自身，不再触达祖先节点。
- */
-private fun Modifier.gestureGuard(): Modifier = pointerInput(Unit) {
-    awaitEachGesture {
-        awaitFirstDown(requireUnconsumed = false).consume()
-        while (true) {
-            val event = awaitPointerEvent()
-            event.changes.forEach { it.consume() }
-            if (event.changes.none { it.pressed }) return@awaitEachGesture
-        }
     }
 }
 

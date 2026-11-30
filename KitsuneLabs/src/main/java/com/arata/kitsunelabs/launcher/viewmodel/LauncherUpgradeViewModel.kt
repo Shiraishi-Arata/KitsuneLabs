@@ -25,7 +25,6 @@ import com.arata.kitsunelabs.launcher.R
 import com.arata.kitsunelabs.launcher.path.GLOBAL_CLIENT
 import com.arata.kitsunelabs.launcher.path.GLOBAL_JSON
 import com.arata.kitsunelabs.launcher.path.URL_PROJECT_INFO
-import com.arata.kitsunelabs.launcher.setting.AllSettings
 import com.arata.kitsunelabs.launcher.ui.components.MarqueeText
 import com.arata.kitsunelabs.launcher.ui.components.SimpleListDialog
 import com.arata.kitsunelabs.launcher.ui.screens.content.elements.DisabledAlpha
@@ -34,6 +33,7 @@ import com.arata.kitsunelabs.launcher.ui.upgrade.UpgradeFilesDialog
 import com.arata.kitsunelabs.launcher.upgrade.GithubContentApi
 import com.arata.kitsunelabs.launcher.upgrade.RemoteData
 import com.arata.kitsunelabs.launcher.upgrade.TooFrequentOperationException
+import com.arata.kitsunelabs.launcher.upgrade.UpgradePrefs
 import com.arata.kitsunelabs.launcher.utils.logging.Logger
 import com.arata.kitsunelabs.launcher.utils.network.safeBodyAsJson
 import com.arata.kitsunelabs.launcher.utils.network.withRetry
@@ -96,7 +96,7 @@ class LauncherUpgradeViewModel: ViewModel() {
      * 更新最后一次检查的时间
      */
     private fun updateLastCheckTime() {
-        AllSettings.lastUpgradeCheck.save(System.currentTimeMillis())
+        UpgradePrefs.lastUpgradeCheck = System.currentTimeMillis()
     }
 
     /**
@@ -109,7 +109,7 @@ class LauncherUpgradeViewModel: ViewModel() {
             if (
                 isWithinRateLimit(
                     time = TimeUnit.HOURS.toMillis(1L),
-                    lastCheckTime = AllSettings.lastUpgradeCheck.getValue()
+                    lastCheckTime = UpgradePrefs.lastUpgradeCheck
                 )
             ) {
                 Logger.info(TAG, "App start check: Within rate limit, skipping")
@@ -120,7 +120,7 @@ class LauncherUpgradeViewModel: ViewModel() {
             if (data != null) {
                 checkForUpgrade(
                     data = data,
-                    lastIgnored = AllSettings.lastIgnoredVersion.getValue(),
+                    lastIgnored = UpgradePrefs.lastIgnoredVersion,
                     ignoreDismissedVersions = true, //启动时检查忽略用户已忽略的版本
                     onUpgrade = { data ->
                         operation = LauncherUpgradeOperation.Upgrade(data)
@@ -145,7 +145,7 @@ class LauncherUpgradeViewModel: ViewModel() {
             if (
                 isWithinRateLimit(
                     time = TimeUnit.SECONDS.toMillis(5L),
-                    lastCheckTime = AllSettings.lastUpgradeCheck.getValue()
+                    lastCheckTime = UpgradePrefs.lastUpgradeCheck
                 )
             ) throw TooFrequentOperationException()
 
@@ -155,7 +155,7 @@ class LauncherUpgradeViewModel: ViewModel() {
             if (data != null) {
                 checkForUpgrade(
                     data = data,
-                    lastIgnored = AllSettings.lastIgnoredVersion.getValue(),
+                    lastIgnored = UpgradePrefs.lastIgnoredVersion,
                     ignoreDismissedVersions = false,
                     onUpgrade = { data ->
                         operation = LauncherUpgradeOperation.Upgrade(data)

@@ -5,6 +5,7 @@ import com.arata.kitsunelabs.launcher.BuildConfig
 import com.arata.kitsunelabs.launcher.BuildKeys
 import com.arata.kitsunelabs.launcher.bridge.LoggerBridge
 import com.arata.kitsunelabs.launcher.game.account.Account
+import com.arata.kitsunelabs.launcher.game.account.getPassportServerId
 import com.arata.kitsunelabs.launcher.game.account.isAuthServerAccount
 import com.arata.kitsunelabs.launcher.game.account.isLocalAccount
 import com.arata.kitsunelabs.launcher.game.account.offline.OfflineYggdrasilServer
@@ -25,6 +26,7 @@ import com.arata.kitsunelabs.launcher.utils.file.child
 import com.arata.kitsunelabs.launcher.utils.logging.Logger
 import com.arata.kitsunelabs.launcher.utils.network.ServerAddress
 import com.arata.kitsunelabs.launcher.utils.string.insertJSONValueList
+import com.arata.kitsunelabs.launcher.utils.string.isBiggerOrEqualTo
 import com.arata.kitsunelabs.launcher.utils.string.isEmptyOrBlank
 import com.arata.kitsunelabs.launcher.utils.string.isLowerTo
 import com.arata.kitsunelabs.launcher.utils.string.isNotEmptyOrBlank
@@ -186,11 +188,13 @@ class LaunchArgs(
                 }
             }
         } else if (account.isAuthServerAccount()) {
-            if (account.otherBaseUrl!!.contains("auth.mc-user.com")) {
-                argsList.add("-javaagent:${LibPath.NIDE_8_AUTH.absolutePath}=${account.otherBaseUrl!!.replace("https://auth.mc-user.com:233/", "")}")
+            val baseUrl = account.otherBaseUrl!!
+            if (baseUrl.contains("auth.mc-user.com")) {
+                val serverId = getPassportServerId(baseUrl)
+                argsList.add("-javaagent:${LibPath.NIDE_8_AUTH.absolutePath}=$serverId")
                 argsList.add("-Dnide8auth.client=true")
             } else {
-                argsList.add("-javaagent:${LibPath.AUTHLIB_INJECTOR.absolutePath}=${account.otherBaseUrl}")
+                argsList.add("-javaagent:${LibPath.AUTHLIB_INJECTOR.absolutePath}=$baseUrl")
                 argsList.add("-Dauthlibinjector.side=client")
             }
         }
@@ -218,6 +222,11 @@ class LaunchArgs(
         argsList.add("-Dminecraft.client.jar=${clientJar.absolutePath}")
         argsList.add("-Dminecraft.launcher.brand=${BuildKeys.LAUNCHER_NAME}")
         argsList.add("-Dminecraft.launcher.version=${BuildConfig.VERSION_NAME}")
+
+        // CVE-2026-114938
+        if (runtime.shouldDisableBase64Intrinsics()) {
+            argsList.add("-XX:-UseBASE64Intrinsics")
+        }
 
         return argsList
     }
@@ -302,7 +311,7 @@ class LaunchArgs(
      * [Modified from PojavLauncher](https://github.com/PojavLauncherTeam/PojavLauncher/blob/a6f3fc0/app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/Tools.java#L871-L882)
      */
     private fun generateLibClasspath(gameManifest: GameManifest): Array<String> {
-        val libSortFix = LibSortFix(version.getVersionInfo())
+        val libSortFix = LibSortFix()
         val libs = LinkedHashMap<GameManifest.Library, String>()
 
         for (libItem in gameManifest.libraries) {
@@ -391,7 +400,6 @@ class LaunchArgs(
  * @return 无法确定时返回 0（默认按 LWJGL3 处理）
  */
 fun detectLwjglVersion(manifest: GameManifest): Int {
-    var maxVersion = 0
     for (lib in manifest.libraries) {
         val name = lib.name ?: continue
         val versionPrefix = when {
@@ -403,11 +411,9 @@ fun detectLwjglVersion(manifest: GameManifest): Int {
             .takeWhile { it.isDigit() || it == '.' }
             .filter { it != '.' }
             .toIntOrNull()
-        if (intVersion != null && intVersion in 200..999 && intVersion > maxVersion) {
-            maxVersion = intVersion
-        }
+        if (intVersion != null && intVersion in 200..999) return intVersion
     }
-    return maxVersion
+    return 0
 }
 
 /**
@@ -415,3 +421,27 @@ fun detectLwjglVersion(manifest: GameManifest): Int {
  * 版本 >= 3.4.1 -> 3.4.1 组件；否则（含 LWJGL2 桥接场景）-> 3.3.3 组件
  */
 fun lwjglVersionDir(lwjglVersion: Int): String = if (lwjglVersion >= 341) "3.4.1" else "3.3.3"
+
+/**
+ * 判断该运行时是否需要禁用 JVM 的 Base64 intrinsic（CVE-2026-114938）
+ * 参考 HMCL 的 Base64Utils（https://github.com/HMCL-dev/HMCL/blob/ade3d687bf435f593c05a0f8ac364b147c7827dc/HMCLCore/src/main/java/org/jackhuang/hmcl/util/Base64Utils.java）
+ */
+fun Runtime.shouldDisableBase64Intrinsics(): Boolean {
+    val arch = arch ?: return false
+    // JDK 8 无该 intrinsic 也无此 flag，arm/aarch64 不受影响，均不添加
+    return !(arch != "x86_64" && arch != "amd64") && when (javaVersion) {
+        // 无修复版本的受影响版本线，全部受影响
+        18, 19, 20, 22, 23, 24, 26 -> true
+        // 17.0.6 才引入该 intrinsic，17.0.21.1 起修复
+        17 -> versionString != null &&
+                versionString.isBiggerOrEqualTo("17.0.6") &&
+                versionString.isLowerTo("17.0.21.1")
+        // 21.0.13.1 起修复
+        21 -> versionString != null && versionString.isLowerTo("21.0.13.1")
+        // 25.0.5.1 起修复
+        25 -> versionString != null && versionString.isLowerTo("25.0.5.1")
+        // 27.0.1.1 起修复
+        27 -> versionString != null && versionString.isLowerTo("27.0.1.1")
+        else -> false
+    }
+}
