@@ -12,6 +12,7 @@ extern EGLBoolean (*eglTerminate_p) (EGLDisplay dpy);
 extern EGLBoolean (*eglReleaseThread_p) (void);
 extern EGLContext (*eglGetCurrentContext_p) (void);
 extern EGLDisplay (*eglGetDisplay_p) (NativeDisplayType display);
+extern EGLDisplay (*eglGetCurrentDisplay_p) (void);
 extern EGLBoolean (*eglInitialize_p) (EGLDisplay dpy, EGLint *major, EGLint *minor);
 extern EGLBoolean (*eglChooseConfig_p) (EGLDisplay dpy, const EGLint *attrib_list, EGLConfig *configs, EGLint config_size, EGLint *num_config);
 extern EGLBoolean (*eglGetConfigAttrib_p) (EGLDisplay dpy, EGLConfig config, EGLint attribute, EGLint *value);

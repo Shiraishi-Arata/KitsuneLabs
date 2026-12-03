@@ -7,6 +7,7 @@
 #include "utils.h"
 #include "logger/logger.h"
 #include "sdl_hook.h"
+#include "recorder_bridge.h"
 
 #include <bytehook.h>
 #include <dlfcn.h>
@@ -65,6 +66,20 @@ typedef EGLBoolean (*eglChooseConfig_t)(EGLDisplay dpy, const EGLint *attrib_lis
                                         EGLint config_size, EGLint *num_config);
 typedef void *(*eglCreateContext_t)(EGLDisplay dpy, EGLConfig config, void *share, const EGLint *attrib_list);
 typedef EGLBoolean (*eglSwapBuffers_t)(EGLDisplay dpy, void *surface);
+
+static SDL_EGL_GetProcAddress_t recorderSdlEglGetProcAddress = NULL;
+
+static void *recorderSdlGetProcAddress(const char *name) {
+    if (recorderSdlEglGetProcAddress == NULL) {
+        void *handle = dlopen("libSDL3.so", RTLD_LOCAL | RTLD_NOW);
+        if (handle != NULL) {
+            recorderSdlEglGetProcAddress =
+                (SDL_EGL_GetProcAddress_t)dlsym(handle, "SDL_EGL_GetProcAddress");
+        }
+    }
+    return recorderSdlEglGetProcAddress != NULL
+        ? recorderSdlEglGetProcAddress(name) : NULL;
+}
 
 // EGL 常量（EGL/egl.h），避免引入完整 EGL 头
 #define EGL_NONE              0x3038
@@ -257,12 +272,14 @@ static EGLBoolean proxyEglSwapBuffers(EGLDisplay dpy, void *surface) {
         return 0;
     }
     calculateFPS();
+    recorder_capture_gl(dpy, surface, recorderSdlGetProcAddress);
     return sOrigEglSwapBuffers(dpy, surface);
 }
 
 // EGL 函数解析出口统一注入代理（bytehook 层与 dlsym 代理层共用）
 static void *injectEglProxy(const char *name, void *resolved) {
     if (name == NULL) return resolved;
+    resolved = recorder_vk_interpose(name, resolved);
     if (strcmp(name, "eglChooseConfig") == 0) {
         if (resolved != NULL && sOrigEglChooseConfig == NULL) sOrigEglChooseConfig = (eglChooseConfig_t) resolved; // 首次解析后固定
         if (sOrigEglChooseConfig != NULL && resolved != (void *) proxyEglChooseConfig) resolved = (void *) proxyEglChooseConfig;
@@ -603,6 +620,8 @@ void create_sdl_hooks(bytehook_stub_t (*bytehook_hook_all_p)(const char *callee_
 
 /** customDlsym 出口：把 SDL 符号的解析结果换成 dlsym 层代理；返回 NULL 表示不拦截 */
 void *sdlDlsymProxy(const char *symbol, void *real) {
+    void *vk_proxy = recorder_vk_interpose(symbol, real);
+    if (vk_proxy != real) return vk_proxy;
     if (strcmp(symbol, "SDL_InitSubSystem") == 0) {
         if (realSdlInitSubSystem == NULL) realSdlInitSubSystem = (sdlInitSubSystem_t) real;
         return (void *) proxy_SDL_InitSubSystem;

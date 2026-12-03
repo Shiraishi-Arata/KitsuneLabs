@@ -209,6 +209,8 @@ private fun GameActionContent(
     contentColor: Color = onCardColor(),
 ) {
     val context = LocalContext.current
+    val recording by GameRecorder.isRecording.collectAsState()
+    val stopping by GameRecorder.isStopping.collectAsState()
     val listState = rememberLazyListState()
     LazyColumn(
         modifier = modifier.lazyScrollWithBar(listState),
@@ -272,7 +274,6 @@ private fun GameActionContent(
 
         // ビルトインレコーダー。ゲーム画面だけ録る。操作レイヤーも IME も通知も入らない。
         item {
-            val recording by GameRecorder.isRecording.collectAsState()
             MenuTextButton(
                 modifier = Modifier.fillMaxWidth(),
                 text = stringResource(
@@ -280,11 +281,12 @@ private fun GameActionContent(
                 ),
                 onClick = {
                     if (recording) {
-                        GameRecorder.stop()
-                        if (GameRecorder.capturedFrames() == 0) {
-                            onShowToast(androidText(R.string.recorder_error_start), Toast.LENGTH_LONG)
-                        } else {
-                            onShowToast(androidText(R.string.recorder_stopped), Toast.LENGTH_SHORT)
+                        GameRecorder.stopAsync { output ->
+                            if (output == null) {
+                                onShowToast(androidText(R.string.recorder_error_save), Toast.LENGTH_LONG)
+                            } else {
+                                onShowToast(androidText(R.string.recorder_stopped), Toast.LENGTH_SHORT)
+                            }
                         }
                     } else {
                         val error = GameRecorder.start(context)
@@ -295,6 +297,48 @@ private fun GameActionContent(
                         }
                     }
                 },
+                enabled = !stopping,
+                color = color,
+                contentColor = contentColor,
+            )
+        }
+        item {
+            MenuListLayout(
+                modifier = Modifier.fillMaxWidth(),
+                title = stringResource(R.string.recorder_resolution),
+                items = RecorderResolution.entries,
+                currentItem = RecorderSettings.resolution.state,
+                onItemChange = { RecorderSettings.resolution.save(it) },
+                getItemText = { stringResource(it.labelRes) },
+                enabled = !recording,
+                color = color,
+                contentColor = contentColor,
+            )
+        }
+        item {
+            MenuListLayout(
+                modifier = Modifier.fillMaxWidth(),
+                title = stringResource(R.string.recorder_fps),
+                items = RecorderFrameRate.entries,
+                currentItem = RecorderSettings.frameRate.state,
+                onItemChange = { RecorderSettings.frameRate.save(it) },
+                getItemText = { stringResource(it.labelRes) },
+                enabled = !recording,
+                color = color,
+                contentColor = contentColor,
+            )
+        }
+        item {
+            MenuSliderLayout(
+                modifier = Modifier.fillMaxWidth(),
+                title = stringResource(R.string.recorder_bitrate),
+                value = RecorderSettings.bitrateMbps.state,
+                valueRange = RecorderSettings.bitrateMbps.valueRange.let {
+                    it.first.toFloat()..it.last.toFloat()
+                },
+                onValueChange = { RecorderSettings.bitrateMbps.updateState(it) },
+                onValueChangeFinished = { RecorderSettings.bitrateMbps.save(it) },
+                enabled = !recording,
                 color = color,
                 contentColor = contentColor,
             )

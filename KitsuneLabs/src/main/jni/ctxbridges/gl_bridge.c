@@ -247,6 +247,22 @@ void gl_swap_buffers() {
         currentBundle->state = STATE_RENDERER_ALIVE;
     }
 
+    if (recorder_wants_fullsize_pbuffer() && currentBundle->nativeSurface == NULL) {
+        EGLint width = 0, height = 0;
+        eglQuerySurface_p(g_EglDisplay, currentBundle->surface, EGL_WIDTH, &width);
+        eglQuerySurface_p(g_EglDisplay, currentBundle->surface, EGL_HEIGHT, &height);
+        if (width != pojav_environ->savedWidth || height != pojav_environ->savedHeight) {
+            /* 録画をバックグラウンドで始めたときも、1x1 ではなく実寸へ戻す。 */
+            bridge_eglMakeCurrent(g_EglDisplay, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
+            currentBundle->newNativeSurface = NULL;
+            gl_swap_surface(currentBundle);
+            bridge_eglMakeCurrent(g_EglDisplay, currentBundle->surface,
+                                  currentBundle->surface, currentBundle->context);
+        }
+    }
+
+    recorder_capture_gl(g_EglDisplay, currentBundle->surface,
+                        (recorder_get_proc_fn)eglGetProcAddress_p);
     if (currentBundle->surface != NULL)
         if (!bridge_eglSwapBuffers(g_EglDisplay, currentBundle->surface) && eglGetError_p() == EGL_BAD_SURFACE)
         {

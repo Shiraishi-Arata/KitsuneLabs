@@ -3,19 +3,34 @@ package com.arata.kitsunelabs.launcher.recorder
 import android.media.MediaCodec
 import android.media.MediaCodecInfo
 import android.media.MediaFormat
+import android.os.Process
 import com.arata.kitsunelabs.launcher.utils.logging.Logger
 import java.util.concurrent.atomic.AtomicBoolean
 
 private const val AUDIO_TAG = "KitsuneAudioTapKt"
 private const val AAC_MIME = "audio/mp4a-latm"
-private const val DEFAULT_RATE = 48000
-private const val DEFAULT_CHANNELS = 2
+
+/* 各 PCM チャンクの enqueue 時刻を使い、読み出し遅延や欠落を PTS に累積させない。 */
+internal class AudioSampleClock {
+    private var rate = 0
+    private var endPtsUs: Long? = null
+
+    fun next(timestampNs: Long, recordingStartNs: Long, sampleRate: Int, frameCount: Long): Long? {
+        if (recordingStartNs <= 0L || timestampNs < recordingStartNs) return null
+        require(sampleRate > 0 && frameCount >= 0L)
+        if (rate == 0) rate = sampleRate
+        check(rate == sampleRate) { "PCM sample rate changed during recording" }
+        val ptsUs = ((timestampNs - recordingStartNs) / 1000L).coerceAtLeast(0L)
+        endPtsUs = ptsUs + frameCount * 1_000_000L / rate
+        return ptsUs
+    }
+
+    fun endPtsUs(): Long? = endPtsUs
+}
 
 /**
- * OpenAL/AAudio 出力タップから PCM を読んで AAC にする。
- *
- * MediaProjection は使わない。libopenal の AAudioStream_write をフックして
- * 最終ミックスを直接拾うから、ほかのアプリの音も権限ダイアログも出ない。
+ * OpenAL の Oboe/AAudio 出力から PCM を読んで AAC にする。
+ * libopenal の最終ミックスだけだから、マイクも他アプリの音も入らない。
  */
 class NativeAudioCapture(
     private val baseNsProvider: () -> Long,
@@ -35,46 +50,73 @@ class NativeAudioCapture(
     }
 
     private fun loop() {
+        Process.setThreadPriority(Process.THREAD_PRIORITY_URGENT_AUDIO)
         val pcm = ByteArray(4096)
+        val timing = LongArray(3)
+        val sampleClock = AudioSampleClock()
         var localEncoder: MediaCodec? = null
         var rate = 0
         var channels = 0
+        var pendingRead = 0
+        var pendingPtsUs = 0L
         try {
-            while (running.get()) {
-                val read = RecorderBridge.nativeAudioTapRead(pcm, pcm.size)
-                if (read <= 0) {
-                    if (running.get()) Thread.sleep(4L)
-                    continue
-                }
-                if (localEncoder == null) {
-                    rate = RecorderBridge.nativeAudioTapRate().takeIf { it > 0 } ?: DEFAULT_RATE
-                    channels = RecorderBridge.nativeAudioTapChannels().takeIf { it in 1..2 } ?: DEFAULT_CHANNELS
-                    val format = MediaFormat.createAudioFormat(AAC_MIME, rate, channels).apply {
-                        setInteger(
-                            MediaFormat.KEY_AAC_PROFILE,
-                            MediaCodecInfo.CodecProfileLevel.AACObjectLC
-                        )
-                        setInteger(MediaFormat.KEY_BIT_RATE, 128_000)
-                        setInteger(MediaFormat.KEY_MAX_INPUT_SIZE, pcm.size)
+            while (true) {
+                if (pendingRead == 0) {
+                    val read = RecorderBridge.nativeAudioTapRead(pcm, pcm.size, timing)
+                    if (read <= 0) {
+                        if (!running.get()) break
+                        try {
+                            Thread.sleep(4L)
+                        } catch (_: InterruptedException) {
+                        }
+                        continue
                     }
-                    val newEncoder = MediaCodec.createEncoderByType(AAC_MIME)
-                    newEncoder.configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
-                    newEncoder.start()
-                    localEncoder = newEncoder
-                    encoder = newEncoder
-                    Logger.info(AUDIO_TAG, "Audio encoder started: $rate Hz, $channels ch")
+                    val baseNs = baseNsProvider()
+                    // 最初の映像フレームより前の PCM は記録しない。
+                    if (baseNs <= 0L || timing[0] < baseNs) continue
+                    if (localEncoder == null) {
+                        rate = timing[1].toInt().also { require(it > 0) }
+                        channels = timing[2].toInt().also { require(it in 1..2) }
+                        val format = MediaFormat.createAudioFormat(AAC_MIME, rate, channels).apply {
+                            setInteger(
+                                MediaFormat.KEY_AAC_PROFILE,
+                                MediaCodecInfo.CodecProfileLevel.AACObjectLC
+                            )
+                            setInteger(MediaFormat.KEY_BIT_RATE, 128_000)
+                            setInteger(MediaFormat.KEY_MAX_INPUT_SIZE, pcm.size)
+                        }
+                        val newEncoder = MediaCodec.createEncoderByType(AAC_MIME)
+                        newEncoder.configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
+                        newEncoder.start()
+                        localEncoder = newEncoder
+                        encoder = newEncoder
+                        Logger.info(AUDIO_TAG, "Audio encoder started: $rate Hz, $channels ch")
+                    }
+
+                    check(timing[1].toInt() == rate && timing[2].toInt() == channels) {
+                        "OpenAL stream format changed during recording"
+                    }
+                    val frameCount = (read / (channels * 2)).toLong()
+                    val ptsUs = sampleClock.next(timing[0], baseNs, rate, frameCount) ?: continue
+                    pendingRead = read
+                    pendingPtsUs = ptsUs
                 }
 
-                val base = baseNsProvider()
-                val ptsUs = if (base == 0L) 0L else
-                    ((System.currentTimeMillis() * 1_000_000L - base) / 1000L).coerceAtLeast(0L)
-                val enc = localEncoder
-                val index = enc.dequeueInputBuffer(0)
-                if (index < 0) continue
-                val input = enc.getInputBuffer(index) ?: continue
+                val enc = localEncoder ?: continue
+                val index = enc.dequeueInputBuffer(if (running.get()) 10_000L else 0L)
+                if (index < 0) {
+                    // 読み出し済み PCM を保持したまま出力側を空けて再試行する。
+                    drain(enc, finalize = false)
+                    if (!running.get()) break
+                    continue
+                }
+                val input = checkNotNull(enc.getInputBuffer(index)) {
+                    "Encoder returned a null input buffer"
+                }
                 input.clear()
-                input.put(pcm, 0, read)
-                enc.queueInputBuffer(index, 0, read, ptsUs, 0)
+                input.put(pcm, 0, pendingRead)
+                enc.queueInputBuffer(index, 0, pendingRead, pendingPtsUs, 0)
+                pendingRead = 0
                 drain(enc, finalize = false)
             }
         } catch (t: Throwable) {
@@ -82,18 +124,28 @@ class NativeAudioCapture(
         } finally {
             localEncoder?.let { enc ->
                 try {
-                    enc.signalEndOfInputStream()
+                    val eosIndex = enc.dequeueInputBuffer(10_000L)
+                    if (eosIndex >= 0) {
+                        val ptsUs = sampleClock.endPtsUs() ?: 0L
+                        enc.queueInputBuffer(
+                            eosIndex, 0, 0, ptsUs, MediaCodec.BUFFER_FLAG_END_OF_STREAM
+                        )
+                    } else {
+                        Logger.warning(AUDIO_TAG, "No audio input buffer available for EOS")
+                    }
                     drain(enc, finalize = true)
                 } catch (t: Throwable) {
                     Logger.error(AUDIO_TAG, "Audio drain failed", t)
                 }
                 try {
                     enc.stop()
-                } catch (_: Throwable) {
+                } catch (t: Throwable) {
+                    Logger.warning(AUDIO_TAG, "Failed to stop audio encoder", t)
                 }
                 try {
                     enc.release()
-                } catch (_: Throwable) {
+                } catch (t: Throwable) {
+                    Logger.warning(AUDIO_TAG, "Failed to release audio encoder", t)
                 }
             }
             encoder = null
@@ -109,14 +161,17 @@ class NativeAudioCapture(
         while (attempt < attempts) {
             attempt++
             val index = encoder.dequeueOutputBuffer(info, timeout)
-            if (index == MediaCodec.INFO_TRY_AGAIN_LATER) return
+            if (index == MediaCodec.INFO_TRY_AGAIN_LATER) {
+                if (finalize) continue
+                return
+            }
             if (index == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
                 onFormat(encoder.outputFormat)
                 continue
             }
             if (index == MediaCodec.INFO_OUTPUT_BUFFERS_CHANGED) continue
             if (index < 0) return
-            if (info.size > 0) {
+            if (info.size > 0 && (info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG) == 0) {
                 val output = encoder.getOutputBuffer(index)
                 if (output != null) {
                     output.position(info.offset)
@@ -135,13 +190,20 @@ class NativeAudioCapture(
     }
 
     fun stop() {
-        running.set(false)
-        try {
-            thread?.join(3000L)
-        } catch (_: Throwable) {
-        }
-        thread = null
         RecorderBridge.nativeAudioTapStop()
+        running.set(false)
+        val reader = thread
+        reader?.interrupt()
+        var interrupted = false
+        while (reader?.isAlive == true) {
+            try {
+                reader.join()
+            } catch (_: InterruptedException) {
+                interrupted = true
+            }
+        }
+        if (interrupted) Thread.currentThread().interrupt()
+        thread = null
         Logger.info(
             AUDIO_TAG,
             "Audio tap stopped, dropped=${RecorderBridge.nativeAudioTapDropped()}"

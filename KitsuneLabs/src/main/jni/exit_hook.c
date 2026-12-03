@@ -52,19 +52,22 @@ static bool init_exit_hook() {
 
     bytehook_stub_t (*bytehook_hook_all_p)(const char *callee_path_name, const char *sym_name, void *new_func,
                                            bytehook_hooked_t hooked, void *hooked_arg);
+    bytehook_stub_t (*bytehook_hook_single_p)(const char *caller_path_name, const char *callee_path_name,
+                                             const char *sym_name, void *new_func,
+                                             bytehook_hooked_t hooked, void *hooked_arg);
     int (*bytehook_init_p)(int mode, bool debug);
 
     bytehook_hook_all_p = dlsym(bytehook_handle, "bytehook_hook_all");
+    bytehook_hook_single_p = dlsym(bytehook_handle, "bytehook_hook_single");
     bytehook_init_p = dlsym(bytehook_handle, "bytehook_init");
 
-    if(bytehook_hook_all_p == NULL || bytehook_init_p == NULL) {
+    if(bytehook_hook_all_p == NULL || bytehook_hook_single_p == NULL || bytehook_init_p == NULL) {
         goto dlerror;
     }
     int bhook_status = bytehook_init_p(BYTEHOOK_MODE_AUTOMATIC, false);
     if(bhook_status == BYTEHOOK_STATUS_CODE_OK) {
-        // OpenAL resolves AAudio through dlsym at runtime; hook it before
-        // Launcher.dlopenEngine() preloads libopenal.so.
-        recorder_audio_install_hooks((void *)bytehook_hook_all_p);
+        // OpenAL の dlsym だけを掴み、別ライブラリの音は拾わない。
+        recorder_audio_install_hooks((void *)bytehook_hook_single_p);
         bytehook_stub_t stub = bytehook_hook_all_p(NULL, "exit", &custom_exit, NULL, NULL);
         __android_log_print(ANDROID_LOG_INFO, "exit_hook", "Successfully initialized exit hook, stub=%p", stub);
         // SDL hook 与 exit hook 在同一进程内安装；游戏 JVM 内嵌于本进程，

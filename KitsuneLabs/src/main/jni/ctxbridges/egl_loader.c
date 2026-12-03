@@ -15,6 +15,7 @@ EGLBoolean (*eglTerminate_p) (EGLDisplay dpy);
 EGLBoolean (*eglReleaseThread_p) (void);
 EGLContext (*eglGetCurrentContext_p) (void);
 EGLDisplay (*eglGetDisplay_p) (NativeDisplayType display);
+EGLDisplay (*eglGetCurrentDisplay_p) (void);
 EGLBoolean (*eglInitialize_p) (EGLDisplay dpy, EGLint *major, EGLint *minor);
 EGLBoolean (*eglChooseConfig_p) (EGLDisplay dpy, const EGLint *attrib_list, EGLConfig *configs, EGLint config_size, EGLint *num_config);
 EGLBoolean (*eglGetConfigAttrib_p) (EGLDisplay dpy, EGLConfig config, EGLint attribute, EGLint *value);
@@ -63,6 +64,7 @@ void dlsym_EGL() {
     eglGetConfigAttrib_p = GLGetProcAddress(dl_handle, "eglGetConfigAttrib");
     eglGetCurrentContext_p = GLGetProcAddress(dl_handle, "eglGetCurrentContext");
     eglGetDisplay_p = GLGetProcAddress(dl_handle, "eglGetDisplay");
+    eglGetCurrentDisplay_p = GLGetProcAddress(dl_handle, "eglGetCurrentDisplay");
     eglGetError_p = GLGetProcAddress(dl_handle, "eglGetError");
     eglInitialize_p = GLGetProcAddress(dl_handle, "eglInitialize");
     eglMakeCurrent_p = GLGetProcAddress(dl_handle, "eglMakeCurrent");

@@ -3215,6 +3215,8 @@
     <string name="recorder_stopped">Recording saved to Movies/KitsuneLabs</string>
     <!-- Toast shown when the recorder cannot be initialized on the current renderer -->
     <string name="recorder_error_start">Recording is not supported by this renderer</string>
+    <!-- Toast shown when the recorder cannot finalize a valid MP4 -->
+    <string name="recorder_error_save">Recording could not be saved</string>
     <!-- Setting label for the maximum recording resolution -->
     <string name="recorder_resolution">Recording resolution</string>
     <!-- Recording resolution option: keep the game's native framebuffer size -->

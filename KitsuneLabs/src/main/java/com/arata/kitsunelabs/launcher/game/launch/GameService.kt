@@ -15,8 +15,9 @@ import com.arata.kitsunelabs.launcher.recorder.GameRecorder
 import com.arata.kitsunelabs.launcher.utils.logging.Logger
 
 private const val TAG = "GameService"
-private const val ACTION_TOGGLE_RECORD = "com.arata.kitsunelabs.launcher.action.TOGGLE_RECORD"
-private const val REQUEST_CODE_TOGGLE_RECORD = 1101
+private const val ACTION_START_RECORD = "com.arata.kitsunelabs.launcher.action.START_RECORD"
+private const val ACTION_STOP_RECORD = "com.arata.kitsunelabs.launcher.action.STOP_RECORD"
+private const val REQUEST_CODE_RECORD_ACTION = 1101
 
 class GameService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
@@ -27,12 +28,15 @@ class GameService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (intent?.action == ACTION_TOGGLE_RECORD) {
-            if (GameRecorder.isRecording.value) {
-                GameRecorder.stop()
-            } else {
-                val error = GameRecorder.start(applicationContext)
-                if (error != null) Logger.warning(TAG, error)
+        when (intent?.action) {
+            ACTION_STOP_RECORD -> {
+                if (!GameRecorder.isStopping.value) GameRecorder.stopAsync()
+            }
+            ACTION_START_RECORD -> {
+                if (!GameRecorder.isRecording.value && !GameRecorder.isStopping.value) {
+                    val error = GameRecorder.start(applicationContext)
+                    if (error != null) Logger.warning(TAG, error)
+                }
             }
         }
         // 通知を出し直して Start/Stop ボタンを現在の録画状態に合わせる。
@@ -46,11 +50,11 @@ class GameService : Service() {
         val recording = GameRecorder.isRecording.value
 
         val toggleIntent = Intent(this, GameService::class.java).apply {
-            action = ACTION_TOGGLE_RECORD
+            action = if (recording) ACTION_STOP_RECORD else ACTION_START_RECORD
         }
         val togglePendingIntent = PendingIntent.getService(
             this,
-            REQUEST_CODE_TOGGLE_RECORD,
+            REQUEST_CODE_RECORD_ACTION,
             toggleIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )

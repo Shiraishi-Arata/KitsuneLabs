@@ -1207,6 +1207,7 @@
     <string name="recorder_started">ゲームを録画中（操作ボタン・キーボードは除外）</string>
     <string name="recorder_stopped">録画を Movies/KitsuneLabs に保存しました</string>
     <string name="recorder_error_start">このレンダラーでは録画できません</string>
+    <string name="recorder_error_save">録画を保存できませんでした</string>
     <string name="recorder_resolution">録画解像度</string>
     <string name="recorder_resolution_native">ネイティブ</string>
     <string name="recorder_resolution_480p">480p</string>

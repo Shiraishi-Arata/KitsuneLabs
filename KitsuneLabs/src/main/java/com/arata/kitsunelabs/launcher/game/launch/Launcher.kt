@@ -129,6 +129,8 @@ abstract class Launcher(
         LoggerBridge.appendTitle("DLOPEN Java Runtime")
         dlopenJavaRuntime()
 
+        // OpenAL が backend を解決する前に録画フックを入れる。
+        ZLBridge.initializeGameExitHook()
         dlopenEngine()
 
         return launchJavaVM(
@@ -175,7 +177,6 @@ abstract class Launcher(
         }
 
         ZLBridge.setupExitMethod(context.applicationContext)
-        ZLBridge.initializeGameExitHook()
         ZLBridge.chdir(chdir())
 
         val exitCode = VMLauncher.launchJVM(args.toTypedArray())
@@ -486,7 +487,7 @@ abstract class Launcher(
             map["MOD_ANDROID_RUNTIME"] = PathManager.DIR_RUNTIME_MOD?.absolutePath ?: ""
             map["DALVIK_JAVAVM"] = ZLBridge.getJavaVMPointer().toString()
             map["DALVIK_APPLICATION"] = ZLBridge.jObjectToString(GlobalContext.applicationContext)
-            map["ALSOFT_DRIVERS"] = "opensl"
+            map["ALSOFT_DRIVERS"] = "oboe"
 
             if (RendererSettings.dumpShaders.getValue()) map["LIBGL_VGPU_DUMP"] = "1"
             if (RendererSettings.vsyncInZink.getValue()) map["POJAV_VSYNC_IN_ZINK"] = "1"

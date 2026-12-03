@@ -18,6 +18,12 @@ Please stay vigilant and **protect your personal privacy**!
 We are using the Weblate platform to translate Zalith Launcher 2. You're welcome to join our [Weblate project](https://hosted.weblate.org/projects/zalithlauncher2) and contribute to the translations!  
 Thank you to every language contributor for helping make Zalith Launcher 2 more multilingual and global!
 
+## 🎥 Game-only Recorder
+
+The in-game menu includes a built-in recorder with resolution, frame-rate, and bitrate controls. It records the game framebuffer and OpenAL output directly, so touch controls, the IME, Android notifications, microphone input, and other apps' audio are not included. The notification action can start or stop recording while another app is in the foreground.
+
+Built-in and plugin renderer paths are supported, including EGL/GLES, OSMesa, and Vulkan. Recordings are saved as MP4 files under `Android/data/<application ID>/files/Movies/KitsuneLabs` on external storage.
+
 ## 📦 Build Instructions (For Developers)
 
 > The following section is for developers who wish to contribute or build the project locally.

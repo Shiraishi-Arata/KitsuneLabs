@@ -3,6 +3,7 @@
 //
 #include <android/native_window.h>
 #include <stdbool.h>
+#include <stddef.h>
 #ifndef POJAVLAUNCHER_OSM_BRIDGE_H
 #define POJAVLAUNCHER_OSM_BRIDGE_H
 #include "osmesa_loader.h"
@@ -15,6 +16,8 @@ typedef struct {
     ANativeWindow_Buffer buffer;
     int32_t last_stride;
     bool disable_rendering;
+    void *recorder_buffer;
+    size_t recorder_capacity;
     OSMesaContext context;
 } osm_render_window_t;
 

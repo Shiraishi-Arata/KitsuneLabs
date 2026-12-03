@@ -31,7 +31,6 @@
 #include "utils.h"
 #include "ctxbridges/bridge_tbl.h"
 #include "ctxbridges/osm_bridge.h"
-#include "recorder_bridge.h"
 
 #define GLFW_CLIENT_API 0x22001
 /* Consider GLFW_NO_API as Vulkan API */
@@ -266,10 +265,6 @@ EXTERNAL_API void pojavSetWindowHint(int hint, int value) {
 
 EXTERNAL_API void pojavSwapBuffers() {
     calculateFPS();
-
-    /* フレームバッファがまだバインドされてるうちにゲームの描画結果を拾う。
-     * 録画开始前はただの no-op だから気にしなくていい。 */
-    recorder_maybe_capture();
 
     if (pojav_environ->config_renderer == RENDERER_VK_ZINK
      || pojav_environ->config_renderer == RENDERER_GL4ES)

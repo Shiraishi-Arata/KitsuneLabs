@@ -1,18 +1,23 @@
 #ifndef KITSUNE_RECORDER_BRIDGE_H
 #define KITSUNE_RECORDER_BRIDGE_H
 
-/*
- * pojavSwapBuffers() から呼ぶやつ。バックバッファを出す直前に、ゲーム自身の
- * GL フレームバッファを Android 側のレコーダーへ渡す。録画中じゃなければ何もしない。
- *
- * わざと画面キャプチャじゃなくてレンダラ側で拾ってる。操作ボタンや IME、通知は
- * GL フレームバッファには入らないから絶対に映らない。アクティビティが非フォーカスでも
- * ゲームが描き続ける限り録画は続くってわけ。
- */
-void recorder_maybe_capture(void);
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
 
-/* 録画中はこれが 1 になる。レンダラはこれを見て、Surface が消えても
- * 元サイズの pbuffer を使い続ける（1x1 のダミーに落とさない）。 */
+typedef void *(*recorder_get_proc_fn)(const char *name);
+
+/* 描画 API ごとの出口から呼ぶ。どの経路でも Android UI は読み込まない。 */
+void recorder_capture_gl(void *display, void *surface, recorder_get_proc_fn get_proc);
+void recorder_capture_osm(void);
+void *recorder_vk_interpose(const char *name, void *resolved);
+
+/* 録画中はオフスクリーンへ切り替わってもゲームの寸法を維持する。 */
 int recorder_wants_fullsize_pbuffer(void);
+
+/* Vulkan の読み戻し用。0 はフレーム落としを表す。 */
+int64_t recorder_capture_timestamp(void);
+void recorder_submit_rgba(const void *pixels, int width, int height, int stride,
+                          bool flip_vertical, bool swap_red_blue, int64_t timestamp_ns);
 
 #endif /* KITSUNE_RECORDER_BRIDGE_H */

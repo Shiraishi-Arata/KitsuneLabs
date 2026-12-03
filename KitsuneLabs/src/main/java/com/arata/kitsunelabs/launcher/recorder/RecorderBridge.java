@@ -30,16 +30,22 @@ public final class RecorderBridge {
     /* 直近フレームのサイズを「幅 << 16 | 高さ」で返す。 */
     public static native int nativeGetLastFrameSize();
 
-    /* OpenAL/AAudio 出力タップ。権限ダイアログは一切出さない。 */
+    /* OpenAL の Oboe/AAudio 出力タップ。権限ダイアログは出さない。 */
     public static native void nativeAudioTapStart();
 
     public static native void nativeAudioTapStop();
 
-    /** ゲームの AAudio ストリームが見つかったら true。 */
+    /** OpenAL タップを仕掛けられたら true。 */
     public static native boolean nativeAudioTapAvailable();
 
-    /** タップから PCM を読む。返値は読み取ったバイト数。 */
-    public static native int nativeAudioTapRead(byte[] dst, int length);
+    /** ゲームが実際に OpenAL backend を開いたら true。 */
+    public static native boolean nativeAudioTapBackendSeen();
+
+    /**
+     * PCM を読む。timing には取得時刻 ns、レート、チャンネル数を返す。
+     * 時刻は enqueue 基準だから、読み出しが遅れても音が伸びない。
+     */
+    public static native int nativeAudioTapRead(byte[] dst, int length, long[] timing);
 
     /** 検出したストリームのサンプリングレート / チャンネル数。 */
     public static native int nativeAudioTapRate();

@@ -15,6 +15,7 @@
 #include "egl_loader.h"
 #include "osmesa_loader.h"
 #include "renderer_config.h"
+#include "recorder_bridge.h"
 
 int (*vtest_main_p)(int argc, char **argv);
 void (*vtest_swap_buffers_p)(void);
@@ -237,6 +238,7 @@ void virglMakeCurrent(void *window) {
 
 void virglSwapBuffers() {
     glFinish_p();
+    recorder_capture_gl(NULL, NULL, NULL);
     vtest_swap_buffers_p();
 }
 

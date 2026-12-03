@@ -6,12 +6,12 @@
 #include <environ/environ.h>
 #include <android/log.h>
 #include "osm_bridge.h"
+#include "recorder_bridge.h"
 
 static const char* g_LogTag = "GLBridge";
 static __thread osm_render_window_t* currentBundle;
 // a tiny buffer for rendering when there's nowhere t render
 static char no_render_buffer[4];
-static bool hasSetNoRendererBuffer = false;
 
 bool osm_init() {
     dlsym_OSMesa();
@@ -61,11 +61,30 @@ void osm_swap_surfaces(osm_render_window_t* bundle) {
         bundle->disable_rendering = false;
         return;
     }else {
-        __android_log_print(ANDROID_LOG_ERROR, g_LogTag,
-                            "No new native surface, switching to dummy framebuffer");
         bundle->nativeSurface = NULL;
-        osm_set_no_render_buffer(&bundle->buffer);
-        bundle->disable_rendering = true;
+        int width = pojav_environ->savedWidth;
+        int height = pojav_environ->savedHeight;
+        size_t needed = width > 1 && height > 1 ? (size_t)width * (size_t)height * 4 : 0;
+        if (recorder_wants_fullsize_pbuffer() && needed > 0) {
+            /* 画面が消えても実寸の OSMesa バッファへ描き続ける。 */
+            if (bundle->recorder_capacity < needed) {
+                void *buffer = realloc(bundle->recorder_buffer, needed);
+                if (buffer != NULL) {
+                    bundle->recorder_buffer = buffer;
+                    bundle->recorder_capacity = needed;
+                }
+            }
+        }
+        if (recorder_wants_fullsize_pbuffer() && bundle->recorder_capacity >= needed && needed > 0) {
+            bundle->buffer.bits = bundle->recorder_buffer;
+            bundle->buffer.width = width;
+            bundle->buffer.height = height;
+            bundle->buffer.stride = width;
+            bundle->disable_rendering = false;
+        } else {
+            osm_set_no_render_buffer(&bundle->buffer);
+            bundle->disable_rendering = true;
+        }
     }
 
 }
@@ -107,11 +126,6 @@ void osm_make_current(osm_render_window_t* bundle) {
         osm_swap_surfaces(bundle);
         if(hasSetMainWindow) pojav_environ->mainWindowBundle->state = STATE_RENDERER_ALIVE;
     }
-    if (!hasSetNoRendererBuffer)
-    {
-        osm_set_no_render_buffer(&bundle->buffer);
-        hasSetNoRendererBuffer = true;
-    }
     osm_apply_current_ll();
     OSMesaPixelStore_p(OSMESA_Y_UP,0);
 }
@@ -122,12 +136,22 @@ void osm_swap_buffers() {
         currentBundle->state = STATE_RENDERER_ALIVE;
     }
 
+    if(currentBundle->nativeSurface == NULL && recorder_wants_fullsize_pbuffer() &&
+       pojav_environ->savedWidth > 1 && pojav_environ->savedHeight > 1 &&
+       (currentBundle->disable_rendering ||
+        currentBundle->buffer.width != pojav_environ->savedWidth ||
+        currentBundle->buffer.height != pojav_environ->savedHeight)) {
+        /* 非表示中の録画開始では窓イベントが来ないから、ここで実寸バッファへ切り替える。 */
+        osm_swap_surfaces(currentBundle);
+    }
+
     if(currentBundle->nativeSurface != NULL && !currentBundle->disable_rendering)
         if(ANativeWindow_lock(currentBundle->nativeSurface, &currentBundle->buffer, NULL) != 0)
             osm_release_window();
 
     osm_apply_current_ll();
     glFinish_p(); // this will force osmesa to write the last rendered image into the buffer
+    recorder_capture_osm();
 
     if(currentBundle->nativeSurface != NULL && !currentBundle->disable_rendering)
         if(ANativeWindow_unlockAndPost(currentBundle->nativeSurface) != 0)
