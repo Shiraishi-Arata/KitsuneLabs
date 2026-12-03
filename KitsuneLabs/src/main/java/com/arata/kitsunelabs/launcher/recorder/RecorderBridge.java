@@ -1,6 +1,7 @@
 package com.arata.kitsunelabs.launcher.recorder;
 
 import com.arata.kitsunelabs.launcher.bridge.NativeLibraryLoader;
+import com.arata.kitsunelabs.launcher.vision.AIVisionService;
 
 /**
  * ビルトインレコーダーの JNI 境界。
@@ -16,6 +17,23 @@ public final class RecorderBridge {
     static {
         // LoggerBridge とかが先に読み込んでても問題ない。
         NativeLibraryLoader.loadPojavLib();
+    }
+
+    private static boolean recorderEnabled = false;
+    private static boolean visionEnabled = false;
+
+    public static synchronized void setRecorderEnabled(boolean enabled) {
+        recorderEnabled = enabled;
+        updateCaptureState();
+    }
+
+    public static synchronized void setVisionEnabled(boolean enabled) {
+        visionEnabled = enabled;
+        updateCaptureState();
+    }
+
+    private static void updateCaptureState() {
+        nativeSetRecording(recorderEnabled || visionEnabled);
     }
 
     /* 読み取り設定。maxDimension が 0 以下ならゲームの元サイズのまま。 */
@@ -61,5 +79,6 @@ public final class RecorderBridge {
     /** native（libpojavexec）から描画スレッドで呼ばれる。 */
     public static void onFrame(byte[] nv12, int width, int height, long timestampNs) {
         GameRecorder.INSTANCE.onFrame(nv12, width, height, timestampNs);
+        AIVisionService.INSTANCE.onFrame(nv12, width, height, timestampNs);
     }
 }

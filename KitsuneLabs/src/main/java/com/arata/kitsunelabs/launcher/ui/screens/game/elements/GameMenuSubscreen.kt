@@ -40,6 +40,7 @@ import androidx.compose.ui.unit.dp
 import com.arata.kitsunelabs.launcher.R
 import com.arata.kitsunelabs.launcher.game.sdl.SdlBridge
 import com.arata.kitsunelabs.launcher.recorder.GameRecorder
+import com.arata.kitsunelabs.launcher.vision.AIVisionService
 import com.arata.kitsunelabs.launcher.setting.ControlSettings
 import com.arata.kitsunelabs.launcher.setting.GameUiSettings
 import com.arata.kitsunelabs.launcher.setting.RecorderFrameRate
@@ -211,6 +212,9 @@ private fun GameActionContent(
     val context = LocalContext.current
     val recording by GameRecorder.isRecording.collectAsState()
     val stopping by GameRecorder.isStopping.collectAsState()
+    val visionEnabled by AIVisionService.isEnabled.collectAsState()
+    val visionSnapshotUrl by AIVisionService.snapshotUrl.collectAsState()
+    val visionStreamUrl by AIVisionService.streamUrl.collectAsState()
     val listState = rememberLazyListState()
     LazyColumn(
         modifier = modifier.lazyScrollWithBar(listState),
@@ -342,6 +346,81 @@ private fun GameActionContent(
                 color = color,
                 contentColor = contentColor,
             )
+        }
+        item {
+            MenuSwitchButton(
+                modifier = Modifier.fillMaxWidth(),
+                text = stringResource(R.string.vision_toggle),
+                switch = visionEnabled,
+                onSwitch = { enabled ->
+                    if (enabled) {
+                        val error = AIVisionService.start()
+                        if (error != null) {
+                            onShowToast(androidText(error), Toast.LENGTH_LONG)
+                        } else {
+                            onShowToast(androidText(R.string.vision_started), Toast.LENGTH_SHORT)
+                        }
+                    } else {
+                        AIVisionService.stop()
+                    }
+                },
+                color = color,
+                contentColor = contentColor,
+            )
+        }
+        item {
+            MenuSwitchButton(
+                modifier = Modifier.fillMaxWidth(),
+                text = stringResource(R.string.vision_save_video),
+                switch = recording,
+                enabled = !stopping,
+                onSwitch = { save ->
+                    if (save) {
+                        val error = GameRecorder.start(context)
+                        if (error != null) {
+                            onShowToast(androidText(error), Toast.LENGTH_LONG)
+                        }
+                    } else {
+                        GameRecorder.stopAsync()
+                    }
+                },
+                color = color,
+                contentColor = contentColor,
+            )
+        }
+        if (visionEnabled) {
+            item {
+                BackgroundCard(
+                    modifier = Modifier.fillMaxWidth(),
+                    influencedByBackground = false
+                ) {
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Text(
+                            text = stringResource(R.string.vision_connection_details),
+                            style = MaterialTheme.typography.titleSmall
+                        )
+                        visionSnapshotUrl?.let {
+                            Text(
+                                text = stringResource(R.string.vision_snapshot_label, it),
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                        }
+                        visionStreamUrl?.let {
+                            Text(
+                                text = stringResource(R.string.vision_stream_label, it),
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                        }
+                        Text(
+                            text = stringResource(R.string.vision_privacy),
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                }
+            }
         }
         //开启菜单悬浮窗
         item {

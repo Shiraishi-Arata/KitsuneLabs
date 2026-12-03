@@ -3243,4 +3243,13 @@
     <string name="recorder_action_start">Record</string>
     <!-- Short notification action label for stopping recording -->
     <string name="recorder_action_stop">Stop</string>
+
+    <!-- In-game AI vision sharing controls and local HTTP client details -->
+    <string name="vision_toggle">AI vision sharing</string>
+    <string name="vision_save_video">Save video to MP4 (optional)</string>
+    <string name="vision_started">AI vision sharing started</string>
+    <string name="vision_connection_details">AI client endpoints</string>
+    <string name="vision_snapshot_label">Snapshot: %1$s</string>
+    <string name="vision_stream_label">Realtime MJPEG: %1$s</string>
+    <string name="vision_privacy">Anyone with these links on your network can view the game. No video is saved unless Save video is enabled.</string>
 </resources>

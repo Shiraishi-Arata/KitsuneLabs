@@ -185,7 +185,7 @@ object GameRecorder {
             synchronized(lock) { audioFormatReady = true }
         }
 
-        RecorderBridge.nativeSetRecording(true)
+        RecorderBridge.setRecorderEnabled(true)
         Logger.info(TAG, "Recording started, fps=${frameRate.fps}, maxDimension=${resolution.maxDimension}")
         notifyService(context)
         return null
@@ -205,7 +205,7 @@ object GameRecorder {
         } catch (t: Throwable) {
             Logger.error(TAG, "Failed audio capture cleanup", t)
         }
-        RecorderBridge.nativeSetRecording(false)
+        RecorderBridge.setRecorderEnabled(false)
         cleanup.context?.let(::notifyService)
     }
 
@@ -255,7 +255,7 @@ object GameRecorder {
             Logger.error(TAG, "Audio capture stop failed", t)
         }
 
-        RecorderBridge.nativeSetRecording(false)
+        RecorderBridge.setRecorderEnabled(false)
         val captured = capturedFrames()
         if (captured == 0) {
             Logger.error(TAG, "No frames were captured. Check the active renderer.")

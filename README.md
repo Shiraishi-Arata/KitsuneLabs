@@ -28,6 +28,16 @@
 
 支持内置与插件渲染器的 EGL/GLES、OSMesa、Vulkan 路径。MP4 文件保存在外部存储的 `Android/data/<应用 ID>/files/Movies/KitsuneLabs` 目录。
 
+## AI 视觉共享
+
+游戏内菜单可通过带访问密钥的 HTTP 接口向本机或局域网 AI 客户端共享游戏画面。仅最新帧保留在内存中；除非单独启用“保存视频到 MP4”，否则不会创建视频文件。
+
+- `GET /v1/vision/snapshot.jpg` — 最新 JPEG 帧。
+- `GET /v1/vision/stream.mjpeg?fps=5` — 实时 multipart MJPEG，可调整为 1 至 15 FPS。
+- `GET /v1/vision/status` — 捕获状态和帧元数据。
+
+使用游戏菜单中显示的 URL 和访问密钥。同一网络中持有这些链接的人均可查看游戏画面。
+
 ## 📦 构建方式（开发者）
 
 > 以下内容适用于希望参与开发或自行构建应用的用户。

@@ -24,6 +24,16 @@ The in-game menu includes a built-in recorder with resolution, frame-rate, and b
 
 Built-in and plugin renderer paths are supported, including EGL/GLES, OSMesa, and Vulkan. Recordings are saved as MP4 files under `Android/data/<application ID>/files/Movies/KitsuneLabs` on external storage.
 
+## AI Vision Sharing
+
+The in-game menu can share game frames with local or LAN AI clients through authenticated HTTP endpoints. Only the latest frame is retained in memory; no video file is created unless **Save video to MP4** is enabled separately.
+
+- `GET /v1/vision/snapshot.jpg` — latest JPEG frame.
+- `GET /v1/vision/stream.mjpeg?fps=5` — realtime multipart MJPEG, adjustable from 1 to 15 FPS.
+- `GET /v1/vision/status` — capture and frame metadata.
+
+Use the URLs and access key shown in the game menu. Anyone with these links on the same network can view the game.
+
 ## 📦 Build Instructions (For Developers)
 
 > The following section is for developers who wish to contribute or build the project locally.
