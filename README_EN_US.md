@@ -26,13 +26,15 @@ Built-in and plugin renderer paths are supported, including EGL/GLES, OSMesa, an
 
 ## AI Vision Sharing
 
-The in-game menu can share game frames with local or LAN AI clients through authenticated HTTP endpoints. Only the latest frame is retained in memory; no video file is created unless **Save video to MP4** is enabled separately.
+The in-game menu can share game frames with local or LAN AI clients through authenticated HTTP endpoints. Only the latest frame is retained in memory; no video file is created when **Save video to MP4** is turned off.
+
+**Save video to MP4** is ON by default because recording is the primary feature. The main button always starts and stops one recording session; with Save MP4 off, that session captures frames without creating a video file. The AI vision switch appears only after the session starts, allowing optional sharing alongside video or frame-only capture. Save MP4 is locked for the entire session, and stopping the session also stops AI sharing.
 
 - `GET /v1/vision/snapshot.jpg` — latest JPEG frame.
 - `GET /v1/vision/stream.mjpeg?fps=5` — realtime multipart MJPEG, adjustable from 1 to 15 FPS.
 - `GET /v1/vision/status` — capture and frame metadata.
 
-Use the URLs and access key shown in the game menu. Anyone with these links on the same network can view the game.
+Use the URLs and access key shown in the game menu. The buttons beneath the snapshot and realtime URLs copy the complete authenticated links to the clipboard. Anyone with these links on the same network can view the game.
 
 ## 📦 Build Instructions (For Developers)
 

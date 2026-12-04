@@ -71,6 +71,7 @@ import com.arata.kitsunelabs.launcher.ui.theme.cardColor
 import com.arata.kitsunelabs.launcher.ui.theme.cardTitleColor
 import com.arata.kitsunelabs.launcher.ui.theme.onCardColor
 import com.arata.kitsunelabs.launcher.utils.animation.getAnimateTween
+import com.arata.kitsunelabs.launcher.utils.copyText
 import com.arata.kitsunelabs.launcher.utils.customResolutionRange
 import com.arata.kitsunelabs.launcher.utils.ensureCustomResolutionInitialized
 import com.arata.kitsunelabs.launcher.utils.getRealScreenSize
@@ -215,6 +216,7 @@ private fun GameActionContent(
     val visionEnabled by AIVisionService.isEnabled.collectAsState()
     val visionSnapshotUrl by AIVisionService.snapshotUrl.collectAsState()
     val visionStreamUrl by AIVisionService.streamUrl.collectAsState()
+    val saveVideo = RecorderSettings.saveVideo.state
     val listState = rememberLazyListState()
     LazyColumn(
         modifier = modifier.lazyScrollWithBar(listState),
@@ -286,14 +288,16 @@ private fun GameActionContent(
                 onClick = {
                     if (recording) {
                         GameRecorder.stopAsync { output ->
-                            if (output == null) {
-                                onShowToast(androidText(R.string.recorder_error_save), Toast.LENGTH_LONG)
-                            } else {
-                                onShowToast(androidText(R.string.recorder_stopped), Toast.LENGTH_SHORT)
+                            if (saveVideo) {
+                                if (output == null) {
+                                    onShowToast(androidText(R.string.recorder_error_save), Toast.LENGTH_LONG)
+                                } else {
+                                    onShowToast(androidText(R.string.recorder_stopped), Toast.LENGTH_SHORT)
+                                }
                             }
                         }
                     } else {
-                        val error = GameRecorder.start(context)
+                        val error = GameRecorder.start(context, saveVideo)
                         if (error != null) {
                             onShowToast(androidText(error), Toast.LENGTH_LONG)
                         } else {
@@ -350,43 +354,36 @@ private fun GameActionContent(
         item {
             MenuSwitchButton(
                 modifier = Modifier.fillMaxWidth(),
-                text = stringResource(R.string.vision_toggle),
-                switch = visionEnabled,
-                onSwitch = { enabled ->
-                    if (enabled) {
-                        val error = AIVisionService.start()
-                        if (error != null) {
-                            onShowToast(androidText(error), Toast.LENGTH_LONG)
-                        } else {
-                            onShowToast(androidText(R.string.vision_started), Toast.LENGTH_SHORT)
-                        }
-                    } else {
-                        AIVisionService.stop()
-                    }
-                },
+                text = stringResource(R.string.vision_save_video),
+                switch = saveVideo,
+                enabled = !recording && !stopping && !visionEnabled,
+                onSwitch = { save -> RecorderSettings.saveVideo.save(save) },
                 color = color,
                 contentColor = contentColor,
             )
         }
-        item {
-            MenuSwitchButton(
-                modifier = Modifier.fillMaxWidth(),
-                text = stringResource(R.string.vision_save_video),
-                switch = recording,
-                enabled = !stopping,
-                onSwitch = { save ->
-                    if (save) {
-                        val error = GameRecorder.start(context)
-                        if (error != null) {
-                            onShowToast(androidText(error), Toast.LENGTH_LONG)
+        if (recording) {
+            item {
+                MenuSwitchButton(
+                    modifier = Modifier.fillMaxWidth(),
+                    text = stringResource(R.string.vision_toggle),
+                    switch = visionEnabled,
+                    onSwitch = { enabled ->
+                        if (enabled) {
+                            val error = AIVisionService.start()
+                            if (error != null) {
+                                onShowToast(androidText(error), Toast.LENGTH_LONG)
+                            } else {
+                                onShowToast(androidText(R.string.vision_started), Toast.LENGTH_SHORT)
+                            }
+                        } else {
+                            AIVisionService.stop()
                         }
-                    } else {
-                        GameRecorder.stopAsync()
-                    }
-                },
-                color = color,
-                contentColor = contentColor,
-            )
+                    },
+                    color = color,
+                    contentColor = contentColor,
+                )
+            }
         }
         if (visionEnabled) {
             item {
@@ -402,16 +399,48 @@ private fun GameActionContent(
                             text = stringResource(R.string.vision_connection_details),
                             style = MaterialTheme.typography.titleSmall
                         )
-                        visionSnapshotUrl?.let {
+                        visionSnapshotUrl?.let { url ->
                             Text(
-                                text = stringResource(R.string.vision_snapshot_label, it),
+                                text = stringResource(R.string.vision_snapshot_label, url),
                                 style = MaterialTheme.typography.bodySmall
                             )
+                            MenuTextButton(
+                                modifier = Modifier.fillMaxWidth(),
+                                text = stringResource(R.string.vision_snapshot_copy),
+                                onClick = {
+                                    copyText("Kitsune AI vision snapshot", url, context)
+                                },
+                                color = color,
+                                contentColor = contentColor,
+                                appendLayout = {
+                                    Icon(
+                                        modifier = Modifier.padding(end = 16.dp).size(18.dp),
+                                        painter = painterResource(R.drawable.ic_content_copy_filled),
+                                        contentDescription = stringResource(R.string.generic_copy)
+                                    )
+                                }
+                            )
                         }
-                        visionStreamUrl?.let {
+                        visionStreamUrl?.let { url ->
                             Text(
-                                text = stringResource(R.string.vision_stream_label, it),
+                                text = stringResource(R.string.vision_stream_label, url),
                                 style = MaterialTheme.typography.bodySmall
+                            )
+                            MenuTextButton(
+                                modifier = Modifier.fillMaxWidth(),
+                                text = stringResource(R.string.vision_stream_copy),
+                                onClick = {
+                                    copyText("Kitsune AI vision realtime MJPEG", url, context)
+                                },
+                                color = color,
+                                contentColor = contentColor,
+                                appendLayout = {
+                                    Icon(
+                                        modifier = Modifier.padding(end = 16.dp).size(18.dp),
+                                        painter = painterResource(R.drawable.ic_content_copy_filled),
+                                        contentDescription = stringResource(R.string.generic_copy)
+                                    )
+                                }
                             )
                         }
                         Text(

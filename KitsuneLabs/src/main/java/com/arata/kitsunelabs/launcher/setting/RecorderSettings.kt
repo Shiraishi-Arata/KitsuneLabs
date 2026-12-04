@@ -17,6 +17,8 @@ enum class RecorderFrameRate(val labelRes: Int, val fps: Int) {
 }
 
 object RecorderSettings : SettingsRegistry() {
+    /** MP4 is the primary output; disable it only for AI-only screen sharing. */
+    val saveVideo = boolSetting("recorderSaveVideo", true)
     val resolution = enumSetting("recorderResolution", RecorderResolution.P720)
     val frameRate = enumSetting("recorderFrameRate", RecorderFrameRate.FPS30)
     val bitrateMbps = intSetting("recorderBitrateMbps", 6, 1..40)

@@ -12,6 +12,7 @@ import com.arata.kitsunelabs.launcher.R
 import com.arata.kitsunelabs.launcher.notification.NOTIFICATION_ID_GAME_SERVICE
 import com.arata.kitsunelabs.launcher.notification.NotificationChannelData
 import com.arata.kitsunelabs.launcher.recorder.GameRecorder
+import com.arata.kitsunelabs.launcher.setting.RecorderSettings
 import com.arata.kitsunelabs.launcher.utils.logging.Logger
 
 private const val TAG = "GameService"
@@ -34,7 +35,7 @@ class GameService : Service() {
             }
             ACTION_START_RECORD -> {
                 if (!GameRecorder.isRecording.value && !GameRecorder.isStopping.value) {
-                    val error = GameRecorder.start(applicationContext)
+                    val error = GameRecorder.start(applicationContext, RecorderSettings.saveVideo.getValue())
                     if (error != null) Logger.warning(TAG, error)
                 }
             }

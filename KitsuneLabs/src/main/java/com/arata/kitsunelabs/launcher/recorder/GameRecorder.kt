@@ -14,6 +14,7 @@ import com.arata.kitsunelabs.launcher.R
 import com.arata.kitsunelabs.launcher.game.launch.GameService
 import com.arata.kitsunelabs.launcher.setting.RecorderSettings
 import com.arata.kitsunelabs.launcher.utils.logging.Logger
+import com.arata.kitsunelabs.launcher.vision.AIVisionService
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import java.io.File
@@ -59,6 +60,8 @@ object GameRecorder {
     val isStopping: StateFlow<Boolean> = _isStopping
 
     private var state: State = State.IDLE
+    /** False for a capture-only session: frames are available, but no MP4 is created. */
+    private var videoOutput = true
     private var lastCompletedFile: File? = null
     private var encoder: MediaCodec? = null
     private var encoderUsesImage = false
@@ -112,12 +115,12 @@ object GameRecorder {
         }
     }
 
-    /* 成功したら null、失敗したらユーザーに見せるエラーメッセージを返す。 */
-    fun start(context: Context): String? = synchronized(controlLock) {
-        startLocked(context)
+    /** Start one capture session. Returns null on success, or a user-facing error. */
+    fun start(context: Context, saveVideo: Boolean): String? = synchronized(controlLock) {
+        startLocked(context, saveVideo)
     }
 
-    private fun startLocked(context: Context): String? {
+    private fun startLocked(context: Context, saveVideo: Boolean): String? {
         runFailureCleanupLocked()
         synchronized(lock) {
             if (state != State.IDLE) {
@@ -138,6 +141,7 @@ object GameRecorder {
                 return null
             }
             state = State.RECORDING
+            videoOutput = saveVideo
             lastCompletedFile = null
             appContext = context.applicationContext
             recordingStartNs = 0L
@@ -157,7 +161,9 @@ object GameRecorder {
         }
 
         // OpenAL backend が見つかれば音も録る。権限リクエストは出さない。
-        if (RecorderBridge.nativeAudioTapAvailable()) {
+        if (!saveVideo) {
+            synchronized(lock) { audioFormatReady = true }
+        } else if (RecorderBridge.nativeAudioTapAvailable()) {
             try {
                 val capture = NativeAudioCapture(
                     baseNsProvider = { recordingStartNs },
@@ -186,7 +192,7 @@ object GameRecorder {
         }
 
         RecorderBridge.setRecorderEnabled(true)
-        Logger.info(TAG, "Recording started, fps=${frameRate.fps}, maxDimension=${resolution.maxDimension}")
+        Logger.info(TAG, "Capture started, fps=${frameRate.fps}, maxDimension=${resolution.maxDimension}, mp4=$saveVideo")
         notifyService(context)
         return null
     }
@@ -245,6 +251,8 @@ object GameRecorder {
             _isStopping.value = true
         }
         Logger.info(TAG, "Stop requested")
+        // AI sharing belongs to this capture session and must not outlive it.
+        AIVisionService.stop()
         // 音を先に止めてエンコーダをドレインしてから、映像を止める。
         val capture = audioCapture
         audioCapture = null
@@ -261,6 +269,21 @@ object GameRecorder {
             Logger.error(TAG, "No frames were captured. Check the active renderer.")
         } else {
             Logger.info(TAG, "Captured frames: $captured")
+        }
+
+        if (!videoOutput) {
+            val captureContext = synchronized(lock) {
+                val current = appContext
+                appContext = null
+                recordingStartNs = 0L
+                lastCompletedFile = null
+                state = State.IDLE
+                _isRecording.value = false
+                _isStopping.value = false
+                current
+            }
+            captureContext?.let(::notifyService)
+            return null
         }
 
         var finishedFile: File? = null
@@ -292,7 +315,7 @@ object GameRecorder {
     /* native の変換スレッドから呼ばれる。 */
     fun onFrame(frame: ByteArray, width: Int, height: Int, timestampNs: Long) {
         synchronized(lock) {
-            if (state != State.RECORDING) return
+            if (state != State.RECORDING || !videoOutput) return
             if (width < 2 || height < 2) return
             if (frame.size.toLong() != width.toLong() * height * 3 / 2) return
 
